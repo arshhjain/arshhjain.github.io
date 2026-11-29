@@ -125,6 +125,9 @@
     if (i === captioned) return;
     captioned = i;
     const c = charts[i], s = STOPS[i];
+    sec.querySelectorAll(".f1-trk, .f1-bg").forEach((g) => g.classList.toggle("on", +g.dataset.stop === i));
+    const trk = sec.querySelector(`.f1-trk[data-stop="${i}"]`);
+    if (trk) $("f1Facts").textContent = trk.dataset.facts;
     raceEl.textContent = `${c.race.circuit} ${c.race.year}`;
     avgEl.innerHTML = `${s.avg.toFixed(1)} a race on average · ${s.rank} of 28 · <b>${s.verdict}</b>`;
     axis.end.textContent = `LAP ${c.laps}`;
