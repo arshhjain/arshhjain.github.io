@@ -699,7 +699,8 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   /* the three albums: cover detent, then drop detent (raw scroll progress) */
   const ALBUMS = [0, 3, 2]; /* Seven Nation Army, Stolen Dance, Flower In A Hurricane */
   const COVER_AT = [0.215, 0.42, 0.62], DROP_AT = [0.29, 0.49, 0.69];
-  let stage = -1, dropped = false, phase = "none", filt = 1, capTimer = 0;
+  let stage = -1, dropped = false, phase = "none", filt = 0.3, capTimer = 0;
+  window.__raveFilter = filt;
   function showCover(i, on) {
     const t = bus() && bus().tracks ? bus().tracks[i] : null;
     if (on && t) {
@@ -793,7 +794,9 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     world += (wt - world) * (1 - Math.exp(-dt * (inWorld ? 5 : 3.2)));
     domeOn += ((stage >= 0 || shown < DETENT[0] ? 1 : 0) - domeOn) * (1 - Math.exp(-dt * 3));
     /* behind glass while the cover waits; wide open from the drop on */
-    filt += ((phase === "dead" ? 0.3 : 1) - filt) * (1 - Math.exp(-dt * (inWorld ? 16 : 3)));
+    /* muffled from the moment you approach until the first drop, muffled again at every new cover,
+       wide open only once a cover has broken into the cabin (and on the way out) */
+    filt += ((inWorld || shown > DETENT[1] ? 1 : 0.3) - filt) * (1 - Math.exp(-dt * (inWorld ? 16 : 3)));
     window.__raveFilter = filt;
     flowCv.style.opacity = Math.min(1, dk * 1.4).toFixed(3);
     stepFlow(now);

@@ -893,7 +893,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     /* the engine hears the raw signal; the visitor hears it through distance */
     src.connect(lpf).connect(gainNode).connect(ctx.destination);
     try {
-      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2611291459");
+      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2611291514");
       worklet = new AudioWorkletNode(ctx, "rave-engine", {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
         processorOptions: { cfg: { ...CFG, palette: engine.target } }
@@ -1009,7 +1009,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
       cutoff = 20000 * Math.pow(220 / 20000, Math.pow(e, 0.75));
     }
     const hold = window.__raveFilter;
-    if (r.top <= 0 && hold !== undefined) cutoff = Math.min(cutoff, 20000 * Math.pow(480 / 20000, 1 - hold));
+    if (hold !== undefined) cutoff = Math.min(cutoff, 20000 * Math.pow(480 / 20000, 1 - hold));
     if (ctx && soundOn) {
       gainNode.gain.setTargetAtTime(gain, ctx.currentTime, 0.12);
       lpf.frequency.setTargetAtTime(cutoff, ctx.currentTime, hold !== undefined && hold > 0.98 ? 0.03 : 0.1);
