@@ -1,3 +1,6 @@
+/* transport glyphs as inline SVG: the Unicode media symbols render as emoji tiles on iOS */
+const ICON_PLAY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7.5 5.3v13.4a.8.8 0 0 0 1.22.68l10.4-6.7a.8.8 0 0 0 0-1.36L8.72 4.62A.8.8 0 0 0 7.5 5.3z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>';
 (() => {
   "use strict";
 
@@ -923,7 +926,7 @@
     soundLabel.textContent = on ? "SOUND ON" : "SOUND OFF";
     pPlay.checked = on;
     const tg = document.getElementById("pToggle");
-    if (tg) { tg.textContent = on ? "❚❚" : "▶"; tg.setAttribute("aria-label", on ? "Pause" : "Play"); }
+    if (tg) { tg.innerHTML = on ? ICON_PAUSE : ICON_PLAY; tg.setAttribute("aria-label", on ? "Pause" : "Play"); }
     pPlay.setAttribute("aria-label", on ? "Pause" : "Play");
     document.body.classList.toggle("sound-on", on);
   }
@@ -1064,6 +1067,45 @@
     const tbTop = H - tb.offsetHeight;
     const portrait = W < 860 || W < H * 1.05;
     const CALLOUT = W < 860 ? 130 : 240;   /* narrow layout hides the callouts' small print */
+    frame.classList.toggle("portrait", portrait);
+    if (portrait) {
+      /* Portrait gets two placements and CSS blends them with --x. Collapsed: the name block owns the top, the stack
+         sits centred (plates only, the callouts are hidden) in the space under it with the note above. Exploded: the
+         name block has faded and the exploded-view note is a short line up top, so the stack and its callouts get
+         everything between that note and the title block, centred as one unit. */
+      const note = frame.querySelector(".hero-copy2");
+      const noteB = note ? note.offsetTop + note.offsetHeight : copyB;
+      const x0 = MARGIN, x1 = W - MARGIN, bw = x1 - x0;
+      /* collapsed: the plates' iso footprint is ~0.62s wide and ~0.5s tall around the wrap centre; the note hangs
+         above it, so reserve ANNOT on top */
+      /* the note's box: it sits with its bottom at 0.16s from the wrap top (bottom: 84%) and its left at 0.44s */
+      const an = wrap.querySelector(".annot");
+      const aH = an ? an.offsetHeight + 8 : 56;
+      const c = { y0: copyB + 10, y1: tbTop - 10 };
+      /* vertically: note top (0.16s - aH) down to the collapsed plates' bottom (~0.78s) */
+      const s0 = Math.max(130, Math.min(280, (c.y1 - c.y0 - aH) / 0.62, bw / 0.95));
+      const top0 = c.y0 + Math.max(0, (c.y1 - c.y0 - aH - 0.62 * s0) / 2) + aH - 0.16 * s0;
+      /* horizontally the plates are centred; CSS centres the note over them in portrait */
+      const left0 = W / 2 - s0 / 2;
+      const cy0 = top0 + s0 / 2;
+      /* exploded: plates 0.06s–0.94s plus callouts from 0.91s; the exploded column reaches ~0.57s either side of centre */
+      const e = { y0: noteB + 18, y1: tbTop - 18 };
+      const s1 = Math.max(150, Math.min(420, (bw - CALLOUT) / 0.85, (e.y1 - e.y0) / 1.14));
+      const footW = 0.85 * s1 + CALLOUT;
+      const cy1 = (e.y0 + e.y1) / 2;
+      wrap.style.setProperty("--s0", `${s0.toFixed(0)}px`);
+      wrap.style.setProperty("--sx0", `${left0.toFixed(0)}px`);
+      wrap.style.setProperty("--sy0", `${(cy0 - s0 / 2).toFixed(0)}px`);
+      wrap.style.setProperty("--s1", `${s1.toFixed(0)}px`);
+      wrap.style.setProperty("--sx1", `${(x0 + Math.max(0, (bw - footW) / 2) - 0.06 * s1).toFixed(0)}px`);
+      wrap.style.setProperty("--sy1", `${(cy1 - s1 / 2).toFixed(0)}px`);
+      wrap.style.setProperty("--gap", `${(0.239 * s1).toFixed(1)}px`);
+      wrap.style.setProperty("--gap0", `${(0.03 * s1).toFixed(1)}px`);
+      wrap.classList.remove("fitted");
+      wrap.classList.add("fitted-p");
+      return;
+    }
+    wrap.classList.remove("fitted-p");
     /* region the exploded stack (plus callouts on its right, plus the note above it) must stay inside */
     const box = portrait
       ? { x0: MARGIN, x1: W - MARGIN, y0: copyB + 12, y1: tbTop - 10 }
@@ -1081,7 +1123,6 @@
     wrap.style.setProperty("--gap", `${(0.239 * s).toFixed(1)}px`);
     wrap.style.setProperty("--gap0", `${(0.03 * s).toFixed(1)}px`);
     wrap.classList.add("fitted");
-    frame.classList.toggle("portrait", portrait);
   }
   new ResizeObserver(fit).observe(frame);
   if (document.fonts) document.fonts.ready.then(fit);

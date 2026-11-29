@@ -635,6 +635,8 @@ main, .contact { position: relative; z-index: 1; }
   width: 36px; height: 36px; border-radius: 50%; cursor: pointer; color: #fff; font-size: 13px;
   background: rgba(10, 10, 15, .45); border: 1px solid rgba(255, 255, 255, .14);
 }
+.rm-skip { display: inline-grid; place-items: center; padding: 0; }
+.rm-skip svg { display: block; width: 15px; height: 15px; }
 .rm-skip:hover, .rm-skip:focus-visible { background: rgba(255, 255, 255, .18); outline: none; }
 .car-player .rm-vibe, .car-player .rm-meters { grid-column: 1 / -1; max-width: none; }
 .car-player #fluid { filter: blur(22px) saturate(2.4); }
@@ -683,6 +685,7 @@ main, .contact { position: relative; z-index: 1; }
 .rm-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 .car-player { grid-template-columns: 56px minmax(0, 1fr) auto; }
 .rm-transport-mini { display: flex; gap: 8px; align-items: center; }
+.rm-main-btn svg { width: 17px; height: 17px; }
 .rm-main-btn { width: 42px; height: 42px; background: #fff; color: #0c0c10; border-color: #fff; font-size: 14px; }
 .rm-main-btn:hover, .rm-main-btn:focus-visible { background: #e8e6df; }
 .car-cap { text-shadow: 0 2px 6px rgba(0, 0, 0, .55), 0 6px 40px rgba(0, 0, 0, .85), 0 0 90px rgba(0, 0, 0, .6); }
@@ -1035,7 +1038,8 @@ html.hero-locked, html.hero-locked body { overflow: hidden; }
 .tb-cap::before, .ll-cap::before { inset: -22px -30px -20px -26px; }
 .tb-copy > *, .ll-copy > * { position: relative; isolation: isolate; }
 .tb-copy > *::before, .ll-copy > *::before { inset: -10px -22px -10px -18px; }
-.tb-copy, .ll-copy { padding: 18px 40px 18px 0; }
+.tb-copy, .ll-copy { padding: 18px 40px 0 0; }
+/* no bottom padding: the sticky geek row pins to the padding edge, so any padding there shows text scrolling under it */
 .geek-row { background: none; }
 .tb-copy > .geek-row, .ll-copy > .geek-row { position: sticky; }
 
@@ -1142,6 +1146,75 @@ html.hero-locked, html.hero-locked body { overflow: hidden; }
 /* hero fit: main.js measures the free box beside (landscape) or below (portrait) the name block and above the title
    block, then sizes and places the stack in it (--s, --sx, --sy) with the explode spacing scaled to match */
 #hero .stack-wrap.fitted { left: var(--sx); top: var(--sy); right: auto; bottom: auto; width: var(--s); transform: none; }
+/* portrait: main.js gives a collapsed placement (0) under the name and an exploded one (1) under the note; --x blends them */
+#hero .stack-wrap.fitted-p {
+  right: auto; bottom: auto; transform: none;
+  left: calc(var(--sx0) + (var(--sx1) - var(--sx0)) * var(--x, 0));
+  top: calc(var(--sy0) + (var(--sy1) - var(--sy0)) * var(--x, 0));
+  width: calc(var(--s0) + (var(--s1) - var(--s0)) * var(--x, 0));
+}
+/* the note centres over the plates, arrow on its left landing on the top plate */
+#hero .stack-wrap.fitted-p .annot { left: 50%; transform: translateX(-14%) rotate(-3deg); }
 /* in portrait the stack lives below the name block, so the exploded-view note takes the name block's place up top */
 #hero .frame.portrait .hero-copy2 { top: clamp(24px, 6vh, 64px); max-width: min(560px, 80%); transform: translateY(calc((1 - clamp(0, var(--x, 0) * 3 - 1, 1)) * 30px)); }
 @media (max-width: 860px) { #hero .frame.portrait .hero-copy2 { top: 96px; } }
+
+/* ---------- phones: readouts become slim strips along the bottom of the stage so the 3D scene stays readable ---------- */
+.ll-note-s, .tb-note-s { display: none; }
+@media (max-width: 760px) {
+  /* LectureLens recall panel: one compact strip, big number left, three counts below, one-line note */
+  .ll-hud {
+    left: 0; right: 0; top: auto; bottom: 6px; width: auto; scale: 1; transform: none !important;
+    padding: 8px 10px 7px; box-shadow: 5px 5px 0 var(--ink); font-size: 10px;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "big big sem" "big big spark" "c h r" "note note note";
+    column-gap: 8px;
+  }
+  .ll-sem { grid-area: sem; justify-content: flex-end; padding: 0; border: 0; }
+  .ll-sem > span:first-child { display: none; }
+  .ll-hud-big { grid-area: big; padding: 0 0 4px; border: 0; }
+  .ll-hud-big small { font-size: 9px; }
+  .ll-hud-big b { font-size: 26px; margin-top: 2px; }
+  .ll-spark { grid-area: spark; height: 22px; margin: 2px 0 0; align-self: end; }
+  .ll-hud > .ll-hud-row:not(.ll-sem) { gap: 4px; padding: 5px 0 0; margin-top: 4px; border-bottom: 0; border-top: 1px solid var(--line); font-size: 9px; letter-spacing: 0; white-space: nowrap; }
+  .ll-hud > .ll-hud-row:nth-of-type(3) { grid-area: c; }
+  .ll-hud > .ll-hud-row:nth-of-type(4) { grid-area: h; }
+  .ll-hud > .ll-rate { grid-area: r; }
+  .ll-hud-row i { width: 7px; height: 7px; margin-right: 4px; }
+  .ll-key, .ll-note { display: none; }
+  .ll-note-s { display: block; grid-area: note; margin: 5px 0 0; font-size: 9px; color: var(--ink-2); }
+  /* the end copy gets the whole stage; the strip has done its job by then */
+  .ll-pin.ll-end .ll-hud { opacity: 0 !important; pointer-events: none; }
+  .ll-copy { width: 100%; padding-right: 6px; }
+  .ll-caps { width: 64%; }
+
+  /* Wambulance SCADA: back on phones, as a 15-column bar chart along the bottom of the stage */
+  .tb-scada { display: block; left: 0; right: 0; bottom: 6px; width: auto; scale: 1; padding: 8px 10px 6px; box-shadow: 5px 5px 0 var(--ink); font-size: 9px; }
+  .tb-scada-h { margin-bottom: 6px; font-size: 9px; }
+  .tb-bars { grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 3px; align-items: end; height: 74px; }
+  .tb-bars li { display: flex; flex-direction: column-reverse; align-items: stretch; justify-content: flex-start; gap: 3px; height: 100%; font-size: 7px; text-align: center; }
+  .tb-bars li i { width: auto; height: calc(var(--v) * 48px); }
+  .tb-bars li span { white-space: nowrap; letter-spacing: -.04em; }
+  .tb-bars li b { font-size: 7px; letter-spacing: 0; order: 0; }
+
+  /* dispatch board: a compact strip, queue counts as five cells, the latest report on one line */
+  .tb-hud { left: 0; right: 0; top: auto; bottom: 6px; width: auto; scale: 1; transform: none !important; padding: 8px 10px 7px; box-shadow: 5px 5px 0 var(--ink); font-size: 9px; }
+  .tb-hud-h { font-size: 9px; margin-bottom: 4px; padding-bottom: 5px; }
+  .tb-queues { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 6px; }
+  .tb-queues li { grid-template-columns: minmax(0, 1fr) auto; gap: 3px; padding: 3px 0; font-size: 8px; letter-spacing: 0; }
+  .tb-queues li > :nth-child(2) { display: none; }
+  .tb-queues li > :first-child { font-size: 0; }
+  .tb-queues li > :first-child::before { font-size: 8px; }
+  .tb-queues [data-c="structural"] > :first-child::before { content: "STRUCT"; }
+  .tb-queues [data-c="laminate"] > :first-child::before { content: "LAMIN"; }
+  .tb-queues [data-c="leading_edge"] > :first-child::before { content: "L.EDGE"; }
+  .tb-queues [data-c="lightning"] > :first-child::before { content: "LIGHTN"; }
+  .tb-queues [data-c="coating"] > :first-child::before { content: "COAT"; }
+  .tb-hud-row { font-size: 9px; padding: 3px 0; letter-spacing: 0; }
+  .tb-last { grid-template-columns: 30px 1fr; margin-top: 5px; gap: 6px; }
+  .tb-thumb { scale: .625; transform-origin: 0 0; margin: 0 -18px -18px 0; }
+  .tb-last p { font-size: 9px; line-height: 1.3; }
+  .tb-note { display: none; }
+  .tb-note-s { display: block; margin: 5px 0 0; font-size: 8.5px; color: var(--ink-2); }
+  .tb-pin.tb-end .tb-hud { opacity: 0 !important; }
+  .tb-copy { width: 100%; padding-right: 6px; }
+}

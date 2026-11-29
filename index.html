@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2611291230">
+<link rel="stylesheet" href="css/style.css?v=2611291330">
 </head>
 <body>
 
@@ -131,6 +131,7 @@
           <div class="ll-hud-row ll-rate"><span>HIT RATE</span><b id="llRate">—</b></div>
           <svg class="ll-spark" id="llSpark" viewBox="0 0 200 40" preserveAspectRatio="none"><path class="ll-spark-l"/></svg>
           <p class="ll-key"><span><i class="k-ink"></i>asking</span><span><i class="k-hit"></i>cache hit</span><span><i class="k-llm"></i>Gemini call</span></p>
+          <p class="ll-note-s">Simulated · est. 4k–11k tokens per Gemini analysis</p>
           <p class="ll-note">Simulated. Token cost per Gemini analysis is estimated at 4k–11k per lecture, from deck length plus the JSON tree it returns.</p>
         </aside>
 
@@ -205,6 +206,7 @@
           <p class="tb-hud-row tb-human"><span>UNDER 60% → HUMAN INSPECTOR</span><b id="tbHuman">0</b></p>
           <p class="tb-hud-row"><span>WRONG TYPE · FOUND ON SITE</span><b id="tbWrong">0</b></p>
           <div class="tb-last" id="tbLast"><i class="tb-thumb" id="tbThumb"></i><p id="tbLastText">Waiting for the first report…</p></div>
+          <p class="tb-note-s">Simulated farm · every report is the model's real call on a held-out photo</p>
           <p class="tb-note">The farm and its schedule are simulated. Every report is the model's real call on one of 159 held-out test photos, so it's wrong as often as the model is. Routing, worst-first queues and the 60% human check are fixed rules from the project's dispatch board, not learned.</p>
         </aside>
 
@@ -307,9 +309,9 @@
               <span id="pArtist">Flip the switch</span>
             </div>
             <div class="rm-transport-mini">
-              <button class="rm-skip" id="pPrev" aria-label="Previous track">⏮</button>
-              <button class="rm-skip rm-main-btn" id="pToggle" aria-label="Play">▶</button>
-              <button class="rm-skip" id="pNext" aria-label="Next track">⏭</button>
+              <button class="rm-skip" id="pPrev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="2.4" height="14" rx=".7"/><path d="M19 6.1v11.8a.7.7 0 0 1-1.07.6L9.1 12.6a.7.7 0 0 1 0-1.2l8.83-5.9a.7.7 0 0 1 1.07.6z"/></svg></button>
+              <button class="rm-skip rm-main-btn" id="pToggle" aria-label="Play"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7.5 5.3v13.4a.8.8 0 0 0 1.22.68l10.4-6.7a.8.8 0 0 0 0-1.36L8.72 4.62A.8.8 0 0 0 7.5 5.3z"/></svg></button>
+              <button class="rm-skip" id="pNext" aria-label="Next track"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="16.6" y="5" width="2.4" height="14" rx=".7"/><path d="M5 6.1v11.8a.7.7 0 0 0 1.07.6l8.83-5.9a.7.7 0 0 0 0-1.2L6.07 5.5A.7.7 0 0 0 5 6.1z"/></svg></button>
             </div>
             <div class="rm-hidden">
               <label><input type="checkbox" id="pPlay" aria-label="Sound on"> Sound</label>
@@ -539,11 +541,11 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<script src="js/main.js?v=2611291230"></script>
-<script src="js/f1.js?v=2611291230"></script>
-<script type="module" src="js/cad3d.js?v=2611291230"></script>
-<script type="module" src="js/car3d.js?v=2611291230"></script>
-<script type="module" src="js/ll3d.js?v=2611291230"></script>
-<script type="module" src="js/tb3d.js?v=2611291230"></script>
+<script src="js/main.js?v=2611291330"></script>
+<script src="js/f1.js?v=2611291330"></script>
+<script type="module" src="js/cad3d.js?v=2611291330"></script>
+<script type="module" src="js/car3d.js?v=2611291330"></script>
+<script type="module" src="js/ll3d.js?v=2611291330"></script>
+<script type="module" src="js/tb3d.js?v=2611291330"></script>
 </body>
 </html>
