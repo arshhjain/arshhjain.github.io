@@ -1407,3 +1407,42 @@ body.sound-on .rave-sound { opacity: 0; pointer-events: none; }
 @media (max-width: 760px) { .stepper { bottom: 8px; } .step-btn { width: 40px; height: 34px; } }
 /* a single small record card takes the whole row instead of a third of it */
 .rec.wide { grid-column: 1 / -1; }
+
+/* ================= mobile pass 1 (2026-11-29, from Arsh's iPhone screenshots) ================= */
+/* pinned sheets fill the screen as it is right now: Safari's toolbars shrink while scrolling, and 100svh (the size
+   with toolbars showing) left an empty strip under every sheet once they did */
+.pin > .sticky { height: 100dvh; }
+
+@media (max-width: 900px) {
+  /* Infinity Space Club: one column, two photos side by side (a later desktop rule was overriding the old one) */
+  .rec.isc { grid-template-columns: minmax(0, 1fr); }
+  .isc-photos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .isc-photos .media:last-child { display: none; }
+}
+
+@media (max-width: 760px) {
+  /* end copy never scrolls inside itself on phones: a swipe on it moves the page, and it fits the sheet */
+  .ll-copy, .tb-copy, .f1-copy { overflow: hidden; }
+  .f1-copy > p:nth-of-type(3) { display: none; }
+  /* LectureLens recall strip: each count on two lines (label, then number) so labels never run into each other */
+  .ll-hud > .ll-hud-row:not(.ll-sem) { flex-direction: column; align-items: flex-start; white-space: normal; line-height: 1.25; }
+  .ll-hud > .ll-hud-row:not(.ll-sem) b { font-size: 13px; }
+  /* Rave: the panel and player sit above the step buttons, not under them */
+  #rave.has-car .rave-inner { padding-bottom: 58px; }
+}
+
+@media (max-width: 600px) {
+  /* F1: the circuit drawing behind the track and the pass count fades back, so the track and the number read */
+  .f1-bgs { opacity: .18; }
+}
+@media (max-width: 760px) {
+  /* end copy: the button row sits flush at the bottom of the sheet on solid paper, so any text that doesn't fit
+     fades out under it instead of peeking out below it */
+  .ll-copy, .tb-copy, .f1-copy { padding-bottom: 0; }
+  .ll-copy > .geek-row, .tb-copy > .geek-row, .f1-copy > .geek-row { padding-bottom: 12px; background: linear-gradient(180deg, transparent, var(--paper) 22px); }
+}
+@media (max-width: 600px) and (max-height: 760px) {
+  /* short phone screens (Safari with its toolbars up): the lap chart keeps its room; the long legend goes */
+  .f1-model { min-height: 84px; }
+  .f1-chart figcaption { display: none; }
+}
