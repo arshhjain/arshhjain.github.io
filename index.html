@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2611291527">
+<link rel="stylesheet" href="css/style.css?v=2611291540">
 </head>
 <body>
 
@@ -92,8 +92,7 @@
       <a class="o-card" href="#lecturelens"><span class="o-n">DWG 001</span><h3>LectureLens</h3><p>Syllabus topics out of dense lecture PDFs, without paying the LLM twice.</p><span class="o-tags">FastAPI · SQLite · Gemini · SHA-256</span></a>
       <a class="o-card" href="#turbine"><span class="o-n">DWG 002</span><h3>Wambulance</h3><p>Turbine blade triage: what the damage is, and how soon a crew needs to climb up there.</p><span class="o-tags">PyTorch · ResNet50 · CBAM</span></a>
       <a class="o-card" href="#f1"><span class="o-n">DWG 003</span><h3>F1 Overtakability</h3><p>Which circuits actually produce racing, and which just host it.</p><span class="o-tags">FastF1 · pandas · scikit-learn</span></a>
-      <a class="o-card" href="#ambilight"><span class="o-n">DWG 005</span><h3>Ambilight</h3><p>The edges of the screen, mirrored onto the wall.</p><span class="o-tags">Raspberry Pi · Hyperion · ESP8266</span></a>
-      <a class="o-card" href="#cad"><span class="o-n">DWG 006</span><h3>CAD models</h3><p>Real products, recreated part by part.</p><span class="o-tags">Fusion 360 · Shapr3D</span></a>
+      <a class="o-card" href="#cad"><span class="o-n">DWG 005</span><h3>CAD models</h3><p>Real products, recreated part by part.</p><span class="o-tags">Fusion 360 · Shapr3D</span></a>
     </div>
   </div>
 </section>
@@ -237,7 +236,7 @@
       </header>
       <div class="f1-stage" id="f1Stage">
         <div class="f1-scene" id="f1Scene">
-          <div class="f1-bgs" aria-hidden="true"><img class="f1-bg" data-stop="0" src="f1/scene-monaco.svg?v=2611291527" alt="" decoding="async"><img class="f1-bg" data-stop="1" src="f1/scene-hungaroring.svg?v=2611291527" alt="" decoding="async"><img class="f1-bg" data-stop="2" src="f1/scene-spa.svg?v=2611291527" alt="" decoding="async"><img class="f1-bg" data-stop="3" src="f1/scene-las-vegas.svg?v=2611291527" alt="" decoding="async"></div>
+          <div class="f1-bgs" aria-hidden="true"><img class="f1-bg" data-stop="0" src="f1/scene-monaco.svg?v=2611291540" alt="" decoding="async"><img class="f1-bg" data-stop="1" src="f1/scene-hungaroring.svg?v=2611291540" alt="" decoding="async"><img class="f1-bg" data-stop="2" src="f1/scene-spa.svg?v=2611291540" alt="" decoding="async"><img class="f1-bg" data-stop="3" src="f1/scene-las-vegas.svg?v=2611291540" alt="" decoding="async"></div>
           <div class="f1-caps" aria-live="polite">
             <p class="f1-cap"><small>EVERY LAP · 131 RACES · 28 CIRCUITS</small>Some tracks race.
               <span class="f1-lines"><span class="f1-line" data-stop="0">Some just parade.</span><span class="f1-line" data-stop="1">Some are… fine.</span><span class="f1-line" data-stop="2">Some put on a fight.</span><span class="f1-line" data-stop="3">And some are pure chaos.</span></span></p>
@@ -328,56 +327,18 @@
   </div>
 </section>
 
-<!-- DWG 005 Ambilight -->
-<article class="sheet" id="ambilight" data-reveal>
-  <header class="sheet-head">
-    <span class="dwg">DWG 005</span>
-    <h3>Screen-synced Ambilight</h3>
-    <span class="tag">Raspberry Pi · Hyperion · ESP8266 · UDP broadcast</span>
-  </header>
-  <div class="sheet-body">
-    <div class="copy">
-      <p class="big">Backlighting that mirrors the edges of the screen onto addressable LEDs around the TV, live.</p>
-      <p>I didn't capture the screen on the laptop. I split its HDMI output: one line goes to the TV, the other into a capture card on a Raspberry Pi running Hyperion. The Pi reads the frame palette and pushes zone colours to ESP8266 strips over connectionless UDP broadcast across the subnet.</p>
-      <table class="revs">
-        <thead><tr><th>REV</th><th>Change</th></tr></thead>
-        <tbody>
-          <tr><td>A</td><td>Hyperion on a Pi + HDMI splitter + capture card</td></tr>
-          <tr><td>B</td><td>Moved to Prismatik</td></tr>
-          <tr><td>C</td><td>SignalRGB (current)</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <figure class="media" data-media>
-      <video muted loop playsinline preload="metadata" src="assets/media/ambilight.mp4"></video>
-      <svg class="schematic" viewBox="0 0 420 300" role="img" aria-label="Ambilight signal topology">
-        <g class="s-line">
-          <rect x="20" y="125" width="80" height="50"/><text x="60" y="155">LAPTOP</text>
-          <rect x="140" y="125" width="70" height="50"/><text x="175" y="148">HDMI</text><text x="175" y="162">SPLIT</text>
-          <rect x="260" y="30" width="140" height="90"/><text x="330" y="80">TV</text>
-          <rect x="260" y="190" width="60" height="40"/><text x="290" y="214">CAP</text>
-          <rect x="340" y="190" width="60" height="40"/><text x="370" y="214">Pi</text>
-          <path d="M100 150H140M210 140L250 90H260M210 160L250 210H260M320 210H340"/>
-          <path class="dash" d="M370 190V140M370 140H252V26H408V124"/>
-        </g>
-        <g class="s-dim"><text x="120" y="270">- - -  UDP → ESP8266 STRIPS</text></g>
-      </svg>
-    </figure>
-  </div>
-</article>
-
-<!-- DWG 006 CAD: pinned 3D stage -->
+<!-- DWG 005 CAD: pinned 3D stage -->
 <section id="cad" class="pin cad-pin" style="--h:340vh">
   <div class="sticky">
     <div class="cad-frame">
       <header class="sheet-head">
-        <span class="dwg">DWG 006</span>
+        <span class="dwg">DWG 005</span>
         <h3>CAD, because good products deserve good designs.</h3>
         <span class="tag">Fusion 360 · Shapr3D</span>
       </header>
       <div class="cad-tabs" role="tablist" aria-label="Choose a model">
-        <button role="tab" aria-selected="true" data-model="speaker"><b>006.01</b> CMF Speaker M</button>
-        <button role="tab" aria-selected="false" data-model="devkit"><b>006.02</b> NVIDIA devkit package</button>
+        <button role="tab" aria-selected="true" data-model="speaker"><b>005.01</b> CMF Speaker M</button>
+        <button role="tab" aria-selected="false" data-model="devkit"><b>005.02</b> NVIDIA devkit package</button>
       </div>
       <div class="cad-stage" id="cadStage">
         <canvas id="cadCanvas" aria-label="3D model of the selected CAD design"></canvas>
@@ -406,19 +367,6 @@
     </div>
   </div>
 </section>
-
-<!-- DWG 006A CAD log -->
-<article class="sheet" id="cad-log" data-reveal>
-  <header class="sheet-head">
-    <span class="dwg">DWG 006A</span>
-    <h3>The day series</h3>
-    <span class="tag">One everyday object, modelled from scratch</span>
-  </header>
-  <div class="sheet-body single">
-    <div class="cad-grid" id="cadGrid"></div>
-    <div class="register" id="register"></div>
-  </div>
-</article>
 
 <!-- ============ RECORD ============ -->
 <section id="record" class="block" data-reveal>
@@ -544,11 +492,11 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
 } }
 </script>
-<script src="js/main.js?v=2611291527"></script>
-<script src="js/f1.js?v=2611291527"></script>
-<script type="module" src="js/cad3d.js?v=2611291527"></script>
-<script type="module" src="js/car3d.js?v=2611291527"></script>
-<script type="module" src="js/ll3d.js?v=2611291527"></script>
-<script type="module" src="js/tb3d.js?v=2611291527"></script>
+<script src="js/main.js?v=2611291540"></script>
+<script src="js/f1.js?v=2611291540"></script>
+<script type="module" src="js/cad3d.js?v=2611291540"></script>
+<script type="module" src="js/car3d.js?v=2611291540"></script>
+<script type="module" src="js/ll3d.js?v=2611291540"></script>
+<script type="module" src="js/tb3d.js?v=2611291540"></script>
 </body>
 </html>

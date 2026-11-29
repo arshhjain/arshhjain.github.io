@@ -28,17 +28,6 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     { src: "assets/audio/willow.mp3", title: "willow", artist: "Taylor Swift", cover: "assets/audio/willow.jpg", drop: 6.0 }
   ];
 
-  /* Fusion 360 turntable / exploded clips (shown only if the file exists) */
-  const CAD_CLIPS = [
-    { file: "assets/media/fusion-cmf-speaker.mp4", title: "CMF Speaker M, turntable" }
-  ];
-
-  const DAY_SERIES = [
-    ["02", "Glass bottle"], ["03", "Paper clip"], ["04", "Faceted bottle"], ["05", "Ice tray"],
-    ["06", "Hex nut"], ["07", "Torch"], ["08", "Door wedge"], ["09", "Light bulb"],
-    ["10", "Phone case"], ["11", "Pet bowl"], ["15", "Triangle lattice"], ["20", "Hinged box"]
-  ];
-
   const SKY = ["assets/media/sky-01.jpg", "assets/media/sky-02.jpg", "assets/media/sky-03.jpg"];
 
   /* ================= media ================= */
@@ -52,34 +41,6 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     } else if (el.complete && el.naturalWidth) ok();
     else el.addEventListener("load", ok, { once: true });
   }
-
-  const cadGrid = document.getElementById("cadGrid");
-  CAD_CLIPS.forEach((item, i) => {
-    const fig = document.createElement("figure");
-    fig.className = "cad-item";
-    fig.hidden = true;
-    const box = document.createElement("div");
-    box.className = "media";
-    const v = document.createElement("video");
-    v.muted = true; v.loop = true; v.playsInline = true; v.preload = "metadata";
-    v.setAttribute("muted", ""); v.setAttribute("playsinline", "");
-    v.src = item.file;
-    box.appendChild(v);
-    const cap = document.createElement("figcaption");
-    const b = document.createElement("b");
-    b.textContent = `006.${String(i + 3).padStart(2, "0")}`;
-    const t = document.createElement("span");
-    t.textContent = item.title;
-    cap.append(b, t);
-    fig.append(box, cap);
-    v.addEventListener("loadeddata", () => { fig.hidden = false; box.classList.add("has-media"); }, { once: true });
-    cadGrid.appendChild(fig);
-  });
-
-  const register = document.getElementById("register");
-  register.innerHTML = DAY_SERIES.map(([d, name]) =>
-    `<figure class="reg-item"><img loading="lazy" alt="" src="assets/media/day-${d}.jpg"><figcaption><b>DAY ${d}</b>${name}</figcaption></figure>`
-  ).join("") + `<figure class="reg-item"><img loading="lazy" alt="" src="assets/media/kammo-lamp.jpg"><figcaption><b>+</b>Kammo lamp</figcaption></figure>`;
 
   const skyStrip = document.getElementById("skyStrip");
   SKY.forEach((src) => {
@@ -979,7 +940,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   if (PLAYLIST.length < 2) pNext.title = "Add more tracks to the playlist to shuffle";
 
   /* x: how far into Rave Mode you are. 0 = the section edge is at the far edge of the screen,
-     1 = the section fills it. Silence until the neighbouring sheet (F1 above, Ambilight below) is
+     1 = the section fills it. Silence until the neighbouring sheet (F1 above, CAD below) is
      mostly behind you, then a fast low-pass sweep from "through the wall" to fully open. */
   function raveReach() {
     const r = rave.getBoundingClientRect(), vh = window.innerHeight;
