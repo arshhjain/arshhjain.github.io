@@ -322,7 +322,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
     car.add(mesh);
-    zones.push({ geo, colors, segs, radial, idx });
+    zones.push({ geo, colors, segs, radial, idx, curve, mesh });
   }
   const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
   const D = S; /* driver side sign */
@@ -614,80 +614,99 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   }
 
   /* ---------------- inside the album ----------------
-     The cover's pixels become particles. On the drop they burst out of the artwork and keep drifting
-     on a slow, swirling flow field, leaving trails, swelling with the bass. They avoid the middle of
-     the screen a little, so the cabin stays readable while the edges fill up. */
+     Per album, two detents on the scroll: the cover appears alone in a dead cabin, then the drop.
+     On the drop the cover breaks into its own pixels and they stream into the cabin's light lines;
+     each line lights as its colour lands. The music jumps to that same drop, so it lands with you. */
   const fx = flowCv.getContext("2d");
-  const FLOW_SCALE = mobile ? 0.4 : 0.5;
+  const FLOW_SCALE = mobile ? 0.5 : 0.6;
+  let flowW = 0, flowH = 0, burstT = -1, arrived = 0;
   const parts = [];
-  let flowW = 0, flowH = 0, flowAlpha = 0;
   function sizeFlow() {
     const r = flowCv.getBoundingClientRect();
     flowW = Math.max(1, Math.round(r.width * FLOW_SCALE)); flowH = Math.max(1, Math.round(r.height * FLOW_SCALE));
     if (flowCv.width !== flowW || flowCv.height !== flowH) { flowCv.width = flowW; flowCv.height = flowH; }
   }
+  new ResizeObserver(sizeFlow).observe(flowCv);
+  /* landing points along every light line, in world space */
+  const landing = [];
+  scene.updateMatrixWorld(true);
+  for (const z of zones) for (let i = 0; i <= 24; i++) landing.push(z.mesh.localToWorld(z.curve.getPointAt(i / 24).clone()));
+  const vtmp = new THREE.Vector3();
+  const toScreen = (v) => { vtmp.copy(v).project(camera); return [(vtmp.x + 1) / 2 * flowW, (1 - vtmp.y) / 2 * flowH, vtmp.z < 1]; };
   const sample = document.createElement("canvas");
-  sample.width = sample.height = 34;
+  const G = 26;
+  sample.width = sample.height = G;
   const sx2 = sample.getContext("2d", { willReadFrequently: true });
-  function burst() {
+  function burst(now) {
     sizeFlow();
     const host = flowCv.getBoundingClientRect(), r = coverImg.getBoundingClientRect();
-    if (!coverImg.naturalWidth || !r.width) return;
-    const G = 34;
+    parts.length = 0; arrived = 0;
+    if (!coverImg.naturalWidth || !r.width) { burstT = now; return; }
     sx2.drawImage(coverImg, 0, 0, G, G);
     const px = sx2.getImageData(0, 0, G, G).data;
-    parts.length = 0;
-    const cx0 = (r.left + r.width / 2 - host.left) * FLOW_SCALE, cy0 = (r.top + r.height / 2 - host.top) * FLOW_SCALE;
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
       const o = (j * G + i) * 4;
       let R0 = px[o], G0 = px[o + 1], B0 = px[o + 2];
-      const hi = Math.max(R0, G0, B0);
-      if (hi < 28) continue; /* the black of a cover is its absence of light */
-      const l = (R0 + G0 + B0) / 3; /* push saturation, then lift so dark tones still glow */
-      R0 = l + (R0 - l) * 1.5; G0 = l + (G0 - l) * 1.5; B0 = l + (B0 - l) * 1.5;
-      const lift = 255 / Math.max(1, Math.max(R0, G0, B0));
-      const k = Math.min(lift, 1.6);
-      const x = (r.left - host.left + (i + 0.5) / G * r.width) * FLOW_SCALE;
-      const y = (r.top - host.top + (j + 0.5) / G * r.height) * FLOW_SCALE;
-      const dx = x - cx0, dy = y - cy0, d = Math.hypot(dx, dy) || 1, sp = (260 + Math.random() * 520) * FLOW_SCALE;
-      parts.push({ x, y, vx: dx / d * sp, vy: dy / d * sp, c: `${Math.min(255, R0 * k) | 0},${Math.min(255, G0 * k) | 0},${Math.min(255, B0 * k) | 0}`, s: 0.6 + Math.random() * 1.1, ph: Math.random() * 6.28 });
+      if (Math.max(R0, G0, B0) < 30) continue; /* a cover's black is the absence of light */
+      const l = (R0 + G0 + B0) / 3;
+      R0 = l + (R0 - l) * 1.4; G0 = l + (G0 - l) * 1.4; B0 = l + (B0 - l) * 1.4;
+      const k = Math.min(1.5, 255 / Math.max(1, R0, G0, B0));
+      parts.push({
+        sx: (r.left - host.left + (i + 0.5) / G * r.width) * FLOW_SCALE,
+        sy: (r.top - host.top + (j + 0.5) / G * r.height) * FLOW_SCALE,
+        to: landing[(Math.random() * landing.length) | 0],
+        delay: Math.random() * 0.35 + (Math.hypot(i - G / 2, j - G / 2) / G) * 0.3,
+        dur: 0.85 + Math.random() * 0.6,
+        bend: (Math.random() - 0.5) * 0.9,
+        c: `${Math.min(255, R0 * k) | 0},${Math.min(255, G0 * k) | 0},${Math.min(255, B0 * k) | 0}`,
+        done: false
+      });
     }
+    burstT = now;
     fx.clearRect(0, 0, flowW, flowH);
   }
-  function stepFlow(dt, t) {
-    if (!parts.length || flowAlpha < 0.01) return;
+  const ease3 = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+  function stepFlow(now) {
+    if (burstT < 0) return;
+    const t = (now - burstT) / 1000;
     fx.globalCompositeOperation = "destination-out";
-    fx.fillStyle = `rgba(0,0,0,${0.035 + 0.08 * (1 - world)})`;
+    fx.fillStyle = `rgba(0,0,0,${t < 2.2 ? 0.22 : 0.5})`;
     fx.fillRect(0, 0, flowW, flowH);
-    fx.globalCompositeOperation = "screen";
-    const cx0 = flowW / 2, cy0 = flowH / 2, F = 70 * FLOW_SCALE, rad = (1.5 + 3.2 * liveBass) * (FLOW_SCALE / 0.5);
+    fx.globalCompositeOperation = "lighter";
+    let landed = 0;
     for (const p of parts) {
-      const a = Math.sin(p.x * 0.006 / FLOW_SCALE + t * 0.35) + Math.cos(p.y * 0.007 / FLOW_SCALE - t * 0.27) + Math.sin((p.x - p.y) * 0.003 / FLOW_SCALE + t * 0.18 + p.ph * 0.1);
-      p.vx += Math.cos(a * Math.PI) * F * dt; p.vy += Math.sin(a * Math.PI) * F * dt;
-      /* keep the middle clear: a soft ellipse pushes everything toward the edges of the screen */
-      const ex = (p.x - cx0) / (flowW * 0.4), ey = (p.y - cy0) / (flowH * 0.36), e2 = ex * ex + ey * ey;
-      if (e2 < 1) { const push = (1 - e2) * 420 * FLOW_SCALE * dt; p.vx += ex * push; p.vy += ey * push; }
-      p.vx *= Math.exp(-dt * 1.1); p.vy *= Math.exp(-dt * 1.1);
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      if (p.x < 0) { p.x = 0; p.vx = Math.abs(p.vx); } else if (p.x > flowW) { p.x = flowW; p.vx = -Math.abs(p.vx); }
-      if (p.y < 0) { p.y = 0; p.vy = Math.abs(p.vy); } else if (p.y > flowH) { p.y = flowH; p.vy = -Math.abs(p.vy); }
-      fx.fillStyle = `rgba(${p.c},${0.09 + 0.1 * liveBass})`;
-      fx.beginPath(); fx.arc(p.x, p.y, rad * p.s, 0, 6.2832); fx.fill();
+      const u = Math.max(0, Math.min(1, (t - p.delay) / p.dur));
+      if (u >= 1) { landed++; if (!p.done) { p.done = true; p.flash = t; } }
+      const [tx, ty] = toScreen(p.to);
+      const e = ease3(u);
+      /* a curved stream: the control point swings off the straight line, so the colour swirls in */
+      const mx = (p.sx + tx) / 2 - (ty - p.sy) * p.bend, my = (p.sy + ty) / 2 + (tx - p.sx) * p.bend;
+      const x = (1 - e) * (1 - e) * p.sx + 2 * (1 - e) * e * mx + e * e * tx;
+      const y = (1 - e) * (1 - e) * p.sy + 2 * (1 - e) * e * my + e * e * ty;
+      if (!p.done) {
+        fx.fillStyle = `rgba(${p.c},${u > 0 ? 0.55 : 0.0})`;
+        fx.beginPath(); fx.arc(x, y, (1.4 + 1.2 * (1 - e)) * (FLOW_SCALE / 0.6) * 1.6, 0, 6.2832); fx.fill();
+      } else if (t - p.flash < 0.25) {
+        fx.fillStyle = `rgba(${p.c},${0.5 * (1 - (t - p.flash) / 0.25)})`;
+        fx.beginPath(); fx.arc(tx, ty, 3.2 * (FLOW_SCALE / 0.6), 0, 6.2832); fx.fill();
+      }
     }
     fx.globalCompositeOperation = "source-over";
+    arrived = parts.length ? landed / parts.length : 1;
+    if (t > 3.2) { burstT = -1; fx.clearRect(0, 0, flowW, flowH); }
   }
-  new ResizeObserver(sizeFlow).observe(flowCv);
 
-  /* the three albums, one per detent, and the state of the current one */
+  /* the three albums: cover detent, then drop detent (raw scroll progress) */
   const ALBUMS = [0, 3, 2]; /* Seven Nation Army, Stolen Dance, Flower In A Hurricane */
-  const STAGE_AT = [0.215, 0.42, 0.62];
-  let stage = -1, phase = "none", stageT = 0, filt = 0.25, lastIndex = -1, capTimer = 0;
-  function showCover(i) {
+  const COVER_AT = [0.215, 0.42, 0.62], DROP_AT = [0.29, 0.49, 0.69];
+  let stage = -1, dropped = false, phase = "none", filt = 1, capTimer = 0;
+  function showCover(i, on) {
     const t = bus() && bus().tracks ? bus().tracks[i] : null;
-    if (!t) return;
-    coverImg.src = t.cover; coverTitle.textContent = t.title; coverArtist.textContent = t.artist;
-    coverFig.classList.remove("burst");
-    requestAnimationFrame(() => coverFig.classList.add("show"));
+    if (on && t) {
+      if (!coverImg.src.endsWith(t.cover)) coverImg.src = t.cover;
+      coverTitle.textContent = t.title; coverArtist.textContent = t.artist;
+      coverFig.classList.remove("burst"); coverFig.classList.add("show");
+    } else coverFig.classList.remove("show");
   }
   function caption(text, ms) {
     clearTimeout(capTimer);
@@ -695,43 +714,40 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     capW.textContent = text; capW.classList.add("on");
     if (ms) capTimer = setTimeout(() => capW.classList.remove("on"), ms);
   }
-  function enterStage(k, now) {
-    stage = k; stageT = now;
+  const dropOf = (i) => { const R = bus(); return (R && R.tracks && R.tracks[i] && R.tracks[i].drop) || 6; };
+  function stepStage(now, p) {
     const R = bus();
-    if (k < 0) {
-      phase = "none"; coverFig.classList.remove("show", "burst"); caption("");
-      if (R && R.setLoop) R.setLoop(false);
+    let k = -1;
+    for (let j = 0; j < 3; j++) if (latch("c" + j, p, COVER_AT[j])) k = j;
+    const d = k >= 0 && latch("d" + k, p, DROP_AT[k]);
+    if (k === stage && d === dropped) return;
+    const forwardDrop = k === stage && d && !dropped;
+    const albumChanged = k !== stage;
+    stage = k; dropped = d;
+    if (k < 0) { phase = "none"; showCover(0, false); caption(""); if (R && R.setLoop) R.setLoop(false); return; }
+    const i = ALBUMS[k];
+    if (R && R.setLoop) R.setLoop(true);
+    if (!d) {
+      /* dead cabin: the cover alone, the build-up playing behind glass */
+      phase = "dead"; burstT = -1; fx.clearRect(0, 0, flowW, flowH);
+      showCover(i, true);
+      caption(k === 0 ? "Every album has a world." : "");
+      if (R && R.play) R.play(i, Math.max(0, dropOf(i) - 5));
       return;
     }
-    phase = "dead";
-    const i = ALBUMS[k];
-    showCover(i);
-    caption(k === 0 ? "Every album has a world." : "");
-    if (R && R.play) {
-      const drop = (R.tracks[i] && R.tracks[i].drop) || 6;
-      R.setLoop(true);
-      R.play(i, k === 0 ? 0 : Math.max(0, drop - 2.6));
-    }
-    lastIndex = i;
-  }
-  function pourOut() {
     phase = "world";
-    burst();
-    coverFig.classList.add("burst"); coverFig.classList.remove("show");
-    if (stage === 0) caption("Rave Mode puts you in it.", 4200);
-  }
-  function stepStage(now) {
-    const R = bus();
-    const k = latch("s2", shown, STAGE_AT[2]) ? 2 : latch("s1", shown, STAGE_AT[1]) ? 1 : latch("s0", shown, STAGE_AT[0]) ? 0 : -1;
-    if (k !== stage) enterStage(k, now);
-    if (stage < 0 || !R) return;
-    /* someone skipped tracks on the centre screen: that album gets its own dark moment too */
-    if (R.index !== lastIndex && R.index >= 0 && phase === "world") { lastIndex = R.index; phase = "dead"; stageT = now; showCover(R.index); }
-    if (phase === "dead") {
-      const drop = (R.tracks && R.tracks[R.index] && R.tracks[R.index].drop) || 6;
-      const [t] = R.time ? R.time() : [0];
-      const waited = (now - stageT) / 1000;
-      if ((R.on && R.index === lastIndex && t >= drop - 0.04 && waited > 0.5) || (!R.on && waited > 2.6)) pourOut();
+    if (forwardDrop) {
+      /* the drop: the cover breaks into the cabin, and the song jumps to its drop with it */
+      burst(now);
+      coverFig.classList.add("burst"); coverFig.classList.remove("show");
+      if (R && R.play) R.play(i, Math.max(0, dropOf(i) - 0.08));
+      if (k === 0) caption("Rave Mode puts you in it.", 3600); else caption("");
+      if (window.__detentLock) window.__detentLock(section, DROP_AT[k] + 0.005, 1400);
+    } else {
+      /* arrived here backwards or by a jump: the album's world is already on */
+      arrived = 1; burstT = -1;
+      showCover(i, false); caption("");
+      if (albumChanged && R && R.play) R.play(i, dropOf(i));
     }
   }
 
@@ -770,17 +786,18 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     /* entry captions, then the albums */
     capA.classList.toggle("on", band("A", shown, 0.004, 0.085));
     capB.classList.toggle("on", band("B", shown, 0.095, 0.185));
-    stepStage(now);
+    stepStage(now, target);
     const inWorld = phase === "world";
-    world += ((inWorld ? 1 : 0) - world) * (1 - Math.exp(-dt * (inWorld ? 2.2 : 3.2)));
+    /* the cabin lights as the colour lands, and fades back to the dome light between albums */
+    const wt = inWorld ? (burstT >= 0 ? arrived : 1) : 0;
+    world += (wt - world) * (1 - Math.exp(-dt * (inWorld ? 5 : 3.2)));
     domeOn += ((stage >= 0 || shown < DETENT[0] ? 1 : 0) - domeOn) * (1 - Math.exp(-dt * 3));
-    /* the music stays filtered while the cabin is dead and opens exactly on the drop */
-    filt += ((inWorld || shown > DETENT[1] ? 1 : 0.22) - filt) * (1 - Math.exp(-dt * (inWorld ? 14 : 4)));
+    /* behind glass while the cover waits; wide open from the drop on */
+    filt += ((phase === "dead" ? 0.3 : 1) - filt) * (1 - Math.exp(-dt * (inWorld ? 16 : 3)));
     window.__raveFilter = filt;
-    flowAlpha = world * Math.min(1, dk * 1.4);
-    flowCv.style.opacity = flowAlpha.toFixed(3);
-    stepFlow(dt, now / 1000);
-    edgeEl.style.opacity = (world * Math.min(1, dk * 1.4) * (0.45 + 0.55 * liveBass)).toFixed(3);
+    flowCv.style.opacity = Math.min(1, dk * 1.4).toFixed(3);
+    stepFlow(now);
+    edgeEl.style.opacity = (world * Math.min(1, dk * 1.4) * (0.3 + 0.4 * liveBass)).toFixed(3);
     if ((frameN & 7) === 0 && bus()) {
       const c = bus().engine.cur, css = (q) => `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0})`;
       edgeEl.style.setProperty("--g1", css(c[0])); edgeEl.style.setProperty("--g2", css(c[1])); edgeEl.style.setProperty("--g3", css(c[2]));
