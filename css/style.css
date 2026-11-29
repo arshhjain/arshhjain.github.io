@@ -98,9 +98,9 @@ h3 { font-size: clamp(26px, 3.4vw, 44px); font-weight: 750; }
   opacity: calc(1 - var(--x, 0) * 1.6);
   transform: translateY(calc(var(--x, 0) * -60px));
 }
-h1 { font-size: clamp(72px, 15vw, 210px); font-weight: 900; line-height: .82; }
+h1 { font-size: clamp(64px, min(15vw, 26vh), 210px); font-weight: 900; line-height: .82; }
 h1 .dot { color: var(--accent); }
-.lede { font-size: clamp(20px, 2.2vw, 28px); line-height: 1.25; font-weight: 500; margin: 24px 0 10px; max-width: 30ch; }
+.lede { font-size: clamp(18px, min(2.2vw, 4vh), 28px); line-height: 1.25; font-weight: 500; margin: 24px 0 10px; max-width: 30ch; }
 .sub { font-family: var(--mono); font-size: 13px; color: var(--ink-2); max-width: 46ch; margin: 0; }
 
 .stack-wrap {
@@ -118,7 +118,7 @@ h1 .dot { color: var(--accent); }
   margin: -31% 0 0 -31%;
   border: 1.5px solid var(--ink);
   background: var(--paper);
-  transform: rotateX(60deg) rotateZ(-45deg) translateZ(calc((var(--i) - 1.5) * (14px + var(--x, 0) * 110px)));
+  transform: rotateX(60deg) rotateZ(-45deg) translateZ(calc((var(--i) - 1.5) * (var(--gap0, 14px) + var(--x, 0) * var(--gap, 110px))));
   transform-style: preserve-3d;
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--paper) 60%, transparent);
 }
@@ -138,7 +138,7 @@ h1 .dot { color: var(--accent); }
   position: absolute; left: 91%; top: 50%;
   display: flex; align-items: center; gap: 10px; white-space: nowrap;
   opacity: clamp(0, calc(var(--x, 0) * 3 - .4), 1);
-  transform: translateY(calc((var(--i) - 1.5) * (14px + var(--x, 0) * 110px) * -0.866 - 50%));
+  transform: translateY(calc((var(--i) - 1.5) * (var(--gap0, 14px) + var(--x, 0) * var(--gap, 110px)) * -0.866 - 50%));
 }
 .callouts li::before { content: ""; width: 44px; height: 1px; background: var(--ink); order: -1; }
 .callouts span { display: grid; gap: 3px; }
@@ -1042,22 +1042,23 @@ html.hero-locked, html.hero-locked body { overflow: hidden; }
 /* ---------- DWG 003 F1: one real race per stop as a lap chart that morphs between stops. Then the full ranking ---------- */
 .f1-pin > .sticky { overflow: hidden; }
 .f1-stage { position: relative; flex: 1; min-height: 0; margin-top: 14px; overflow: hidden; container-type: size; }
-.f1-caps { position: absolute; left: 0; top: 4px; width: min(470px, 38%); pointer-events: none; z-index: 3; transition: opacity .5s, transform .6s cubic-bezier(.2, .7, .2, 1); }
-.f1-cap { margin: 0; font-size: clamp(30px, 3.5vw, 56px); font-weight: 800; font-stretch: 118%; line-height: 1; letter-spacing: -.02em; }
-.f1-cap small { display: block; margin-bottom: 14px; font: 600 11px var(--mono); letter-spacing: .14em; color: var(--accent); }
+.f1-caps { grid-area: cap; min-width: 0; max-width: 560px; pointer-events: none; transition: opacity .5s, transform .6s cubic-bezier(.2, .7, .2, 1); }
+.f1-cap { margin: 0; font-size: clamp(24px, min(3.5vw, 7.2cqh), 56px); font-weight: 800; font-stretch: 118%; line-height: 1; letter-spacing: -.02em; }
+.f1-cap small { display: block; margin-bottom: min(14px, 2cqh); font: 600 11px var(--mono); letter-spacing: .14em; color: var(--accent); }
 .f1-lines { display: grid; margin-top: .22em; color: var(--ink-2); }
 .f1-line { grid-area: 1 / 1; opacity: 0; transform: translateY(.4em); transition: opacity .4s, transform .55s cubic-bezier(.2, .7, .2, 1); }
 .f1-line.on { opacity: 1; transform: none; }
 .f1-line:last-child { color: var(--accent); }
 
 /* the scene: tally top-right, the lap chart across the full width underneath */
-.f1-scene { position: absolute; inset: 0; transition: opacity .55s, transform .8s cubic-bezier(.2, .7, .2, 1); }
-.f1-tally { position: absolute; right: 0; top: 0; margin: 0; display: grid; justify-items: end; text-align: right; }
-.f1-tally > b { font: 800 clamp(64px, 9vw, 150px)/.86 var(--display); font-stretch: 125%; letter-spacing: -.04em; color: var(--accent); font-variant-numeric: tabular-nums; }
+/* flow layout, not overlays: the caption and tally take the height they need, the chart gets the rest, so they can't collide */
+.f1-scene { position: absolute; inset: 0; display: grid; grid-template: "cap tally" auto "chart chart" minmax(0, 1fr) / minmax(0, 1fr) auto; gap: min(18px, 2.4cqh) 32px; transition: opacity .55s, transform .8s cubic-bezier(.2, .7, .2, 1); }
+.f1-tally { grid-area: tally; align-self: start; margin: 0; display: grid; justify-items: end; text-align: right; }
+.f1-tally > b { font: 800 clamp(44px, min(9vw, 17cqh), 150px)/.86 var(--display); font-stretch: 125%; letter-spacing: -.04em; color: var(--accent); font-variant-numeric: tabular-nums; }
 .f1-t1 { margin-top: 8px; font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
 .f1-t2 { margin-top: 4px; font: 11px var(--mono); color: var(--ink-2); }
 .f1-t2 b { color: var(--accent); letter-spacing: .1em; }
-.f1-chart { position: absolute; left: 0; right: 0; top: min(38cqh, 250px); bottom: 0; margin: 0; display: flex; flex-direction: column; border-top: 1.5px solid var(--ink); padding-top: 12px; }
+.f1-chart { grid-area: chart; min-height: 0; margin: 0; display: flex; flex-direction: column; border-top: 1.5px solid var(--ink); padding-top: 12px; }
 .f1-chart svg { flex: 1; min-height: 0; width: 100%; display: block; overflow: visible; }
 .f1-chart figcaption { padding-top: 6px; font: 11px var(--mono); color: var(--ink-2); }
 .f1-key-pass { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin: 0 2px; }
@@ -1070,7 +1071,8 @@ html.hero-locked, html.hero-locked body { overflow: hidden; }
 .f1-ln { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; opacity: .78; transition: opacity .2s, stroke-width .2s; }
 .f1-ln.win { stroke-width: 2.6; opacity: 1; }
 .settled .f1-ln { cursor: crosshair; }
-.f1-ln.hot { stroke: var(--accent); stroke-width: 3.2; opacity: 1; }
+.f1-hl { fill: none; stroke: var(--accent); stroke-width: 3.2; stroke-linejoin: round; stroke-linecap: round; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.f1-hl.on { opacity: 1; }
 .f1-pass { fill: var(--accent); stroke: var(--paper); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; scale: .2; transition: opacity .2s, scale .35s cubic-bezier(.3, 1.8, .5, 1); pointer-events: none; }
 .f1-pass.on { opacity: 1; scale: 1; }
 .f1-code { font: 600 10px var(--mono); fill: var(--ink-2); opacity: 0; transition: opacity .4s; }
@@ -1092,7 +1094,7 @@ html.hero-locked, html.hero-locked body { overflow: hidden; }
 }
 .f1-rank figcaption { display: flex; justify-content: space-between; font: 600 11px var(--mono); letter-spacing: .12em; color: var(--ink-2); padding-bottom: 8px; border-bottom: 1.5px solid var(--ink); }
 .f1-rank ol { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-template-rows: repeat(14, 1fr); grid-template-columns: 1fr 1fr; column-gap: 28px; }
-.f1-rank li { display: grid; grid-template-columns: 22px 34px minmax(0, 1.1fr) minmax(0, 1fr) 40px; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); font: 12px var(--mono); min-height: 0; }
+.f1-rank li { display: grid; grid-template-columns: 22px 34px minmax(0, 1.4fr) minmax(0, .8fr) 40px; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); font: 12px var(--mono); min-height: 0; }
 .f1-rank li svg { width: 34px; height: 22px; overflow: visible; }
 .f1-rank li svg use { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linejoin: round; }
 .f1-r { color: var(--ink-2); }
@@ -1112,11 +1114,34 @@ html.hero-locked, html.hero-locked body { overflow: hidden; }
   .f1-line, .f1-caps, .f1-scene, .f1-copy, .f1-rank, .f1-bar i, .f1-pass, .f1-code { transition: none; }
 }
 @media (max-width: 900px) {
-  .f1-caps { width: 100%; }
-  .f1-cap { font-size: 30px; }
-  .f1-tally { top: auto; bottom: calc(100% - 38cqh); }
-  .f1-tally > b { font-size: 56px; }
-  .f1-chart { top: 42cqh; }
+  .f1-scene { grid-template: "cap" auto "tally" auto "chart" minmax(0, 1fr) / minmax(0, 1fr); }
+  .f1-tally { justify-items: start; text-align: left; }
   .f1-copy { width: 100%; }
   .f1-rank { display: none; }
 }
+
+/* ---------- sheet fit: main.js writes --fit / --fitp on each pinned stage from its real size (1 = a 1440×900 screen).
+   Big type scales by --fit, floating panels by --fitp (floored so their small mono text stays legible), so captions,
+   panels and end copy keep the spacing they were designed with on short or narrow screens instead of colliding. ---------- */
+.ll-cap { font-size: max(20px, calc(clamp(30px, 3.6vw, 60px) * var(--fit, 1))); }
+.tb-cap { font-size: max(20px, calc(clamp(30px, 3.6vw, 58px) * var(--fit, 1))); }
+.ll-cap small, .tb-cap small { margin-bottom: calc(10px * var(--fit, 1)); }
+.ll-hud, .tb-feed, .tb-hud { scale: var(--fitp, 1); transform-origin: top right; }
+.tb-scada, .tb-dialog { scale: var(--fitp, 1); transform-origin: bottom left; }
+.ll-copy .big, .tb-copy .big, .f1-copy .big { font-size: max(18px, calc(clamp(22px, 2.1vw, 32px) * var(--fit, 1))); }
+.ll-copy > p:not(.big):not(.geek-row), .tb-copy > p:not(.big):not(.geek-row), .f1-copy > p:not(.big):not(.geek-row),
+.ll-copy li, .tb-copy li { font-size: max(13px, calc(15.5px * var(--fitp, 1))); }
+/* the end copy scrolls inside its column on short screens; its pinned button row gets a solid paper backing so text
+   scrolls under it instead of showing through it */
+.ll-copy > .geek-row, .tb-copy > .geek-row, .f1-copy > .geek-row {
+  position: sticky; bottom: 0; margin-bottom: 0; padding-top: 26px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 0%, transparent), var(--paper) 24px);
+}
+.ll-copy > .geek-row::before, .tb-copy > .geek-row::before, .f1-copy > .geek-row::before { display: none; }
+
+/* hero fit: main.js measures the free box beside (landscape) or below (portrait) the name block and above the title
+   block, then sizes and places the stack in it (--s, --sx, --sy) with the explode spacing scaled to match */
+#hero .stack-wrap.fitted { left: var(--sx); top: var(--sy); right: auto; bottom: auto; width: var(--s); transform: none; }
+/* in portrait the stack lives below the name block, so the exploded-view note takes the name block's place up top */
+#hero .frame.portrait .hero-copy2 { top: clamp(24px, 6vh, 64px); max-width: min(560px, 80%); transform: translateY(calc((1 - clamp(0, var(--x, 0) * 3 - 1, 1)) * 30px)); }
+@media (max-width: 860px) { #hero .frame.portrait .hero-copy2 { top: 96px; } }

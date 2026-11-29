@@ -1021,3 +1021,69 @@
   }
   requestAnimationFrame(frame);
 })();
+
+/* Sheet fit: every pinned stage reports how much of its reference layout (the 1249×679 stage of a 1440×900 screen) fits.
+   --fit scales the big type; --fitp scales the floating panels but never below the size where their 10–12px mono text
+   stops being legible. Both are applied in CSS, so on short or narrow screens captions, panels and the end copy shrink
+   together instead of running into each other. */
+(() => {
+  const REF_W = 1249, REF_H = 679;
+  const ro = new ResizeObserver((entries) => {
+    for (const e of entries) {
+      const { width, height } = e.contentRect;
+      if (!width || !height) continue;
+      const fit = Math.max(0.5, Math.min(1, width / REF_W, height / REF_H));
+      e.target.style.setProperty("--fit", fit.toFixed(3));
+      e.target.style.setProperty("--fitp", Math.max(0.74, fit).toFixed(3));
+    }
+  });
+  document.querySelectorAll(".ll-stage, .tb-stage, .f1-stage").forEach((s) => ro.observe(s));
+})();
+
+/* Hero fit: place the layer stack in the free box next to the name block (landscape) or under it (portrait / narrow),
+   above the title block, at the largest size whose exploded view and callouts still fit there. */
+(() => {
+  const frame = document.querySelector("#hero .frame");
+  const wrap = document.getElementById("explodeBtn");
+  const copy = document.querySelector("#hero .hero-copy");
+  const tb = document.querySelector("#hero .titleblock");
+  if (!frame || !wrap || !copy || !tb) return;
+  const ANNOT = 78, MARGIN = 24;
+  function fit() {
+    const W = frame.clientWidth, H = frame.clientHeight;
+    if (!W || !H) return;
+    const cx0 = copy.offsetLeft, cy0 = copy.offsetTop;
+    let copyR = cx0, copyB = cy0;
+    for (const el of copy.children) {   /* the copy's real ink box, not its max-width box */
+      const r = document.createRange(); r.selectNodeContents(el);
+      for (const q of r.getClientRects()) {
+        const f = frame.getBoundingClientRect();
+        copyR = Math.max(copyR, q.right - f.left); copyB = Math.max(copyB, q.bottom - f.top);
+      }
+    }
+    const tbTop = H - tb.offsetHeight;
+    const portrait = W < 860 || W < H * 1.05;
+    const CALLOUT = W < 860 ? 130 : 240;   /* narrow layout hides the callouts' small print */
+    /* region the exploded stack (plus callouts on its right, plus the note above it) must stay inside */
+    const box = portrait
+      ? { x0: MARGIN, x1: W - MARGIN, y0: copyB + 12, y1: tbTop - 10 }
+      : { x0: copyR + 40, x1: W - MARGIN, y0: MARGIN, y1: tbTop - 10 };
+    const bw = box.x1 - box.x0, bh = box.y1 - box.y0;
+    /* footprint of a stack of size s (wrap is s × s): plates run 0.06s–0.94s across with callouts from 0.91s plus
+       CALLOUT; vertically the note sits ANNOT above the wrap and the exploded plates reach 0.57s below its centre */
+    const s = Math.max(150, Math.min(460, (bw - CALLOUT) / 0.85, (bh - ANNOT) / 1.07));
+    const footW = 0.85 * s + CALLOUT, footH = 1.07 * s + ANNOT;
+    const left = box.x0 + Math.max(0, (bw - footW) / 2) - 0.06 * s;
+    const top = box.y0 + Math.max(0, (bh - footH) / 2) + ANNOT;
+    wrap.style.setProperty("--s", `${s.toFixed(0)}px`);
+    wrap.style.setProperty("--sx", `${left.toFixed(0)}px`);
+    wrap.style.setProperty("--sy", `${top.toFixed(0)}px`);
+    wrap.style.setProperty("--gap", `${(0.239 * s).toFixed(1)}px`);
+    wrap.style.setProperty("--gap0", `${(0.03 * s).toFixed(1)}px`);
+    wrap.classList.add("fitted");
+    frame.classList.toggle("portrait", portrait);
+  }
+  new ResizeObserver(fit).observe(frame);
+  if (document.fonts) document.fonts.ready.then(fit);
+  fit();
+})();

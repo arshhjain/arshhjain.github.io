@@ -492,7 +492,9 @@ import * as THREE from "three";
       caps.forEach((c, i) => c.classList.toggle("on", i === capIdx));
       section.classList.toggle("ll-end", endTarget === 1);
       hudEl.style.opacity = String(sm(0.06, 0.18, p));
-      hudEl.style.transform = `translateY(${(end * Math.max(0, H - hudEl.offsetHeight - 6)).toFixed(1)}px)`;
+      /* the HUD is scaled by --fitp around its top edge, and that scale applies to this translate too */
+      const fitp = parseFloat(getComputedStyle(hudEl).scale) || 1;
+      hudEl.style.transform = `translateY(${(end * Math.max(0, (H - 6) / fitp - hudEl.offsetHeight)).toFixed(1)}px)`;
       labels.forEach((l) => {
         const at = l.base.clone().lerp(l.pos, ext);
         const s = project(at);

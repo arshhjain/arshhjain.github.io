@@ -23,7 +23,7 @@
   let charts = null, W = 0, H = 0;
   let visible = false, raf = 0, lineOn = -1, ended = null;
   let drawStart = -1, landed = -1, landedAt = 0;
-  let paths = [], labels = [], marksG = null, scG = null, marks = [], clipRect = null, axis = {};
+  let paths = [], labels = [], marksG = null, scG = null, hl = null, hot = -1, marks = [], clipRect = null, axis = {};
 
   /* ---------- data: each race becomes 20 sampled position lines, slot 0 = winner ---------- */
   function prepare(race) {
@@ -84,15 +84,26 @@
 
     scG = el("g", { class: "f1-sc" }, svg);
     const g = el("g", { "clip-path": "url(#f1Clip)" }, svg);
+    /* hovering never reorders the lines (moving the hovered element swallows its pointerleave); an orange copy is drawn on top instead */
     paths = Array.from({ length: SLOTS }, (_, i) => {
       const p = el("path", { class: "f1-ln" + (i === 0 ? " win" : "") }, g);
-      p.addEventListener("pointerenter", () => { p.classList.add("hot"); labels[i].classList.add("hot"); g.appendChild(p); });
-      p.addEventListener("pointerleave", () => { p.classList.remove("hot"); labels[i].classList.remove("hot"); });
+      p.addEventListener("pointerenter", () => setHot(i));
+      p.addEventListener("pointerleave", () => { if (hot === i) setHot(-1); });
       return p;
     });
+    hl = el("path", { class: "f1-hl" }, g);
+    svg.onpointerleave = () => setHot(-1);
+    hot = -1;
     marksG = el("g", { class: "f1-marks" }, svg);
     const lg = el("g", { class: "f1-codes" }, svg);
     labels = Array.from({ length: SLOTS }, () => el("text", { class: "f1-code", x: W - PAD.r + 6 }, lg));
+  }
+
+  function setHot(i) {
+    if (hot >= 0) labels[hot].classList.remove("hot");
+    hot = i;
+    hl.classList.toggle("on", i >= 0);
+    if (i >= 0) { labels[i].classList.add("hot"); hl.setAttribute("d", paths[i].getAttribute("d")); }
   }
 
   /* marks, labels and the tally belong to one settled race */
@@ -102,8 +113,9 @@
     scG.replaceChildren();
     for (const [u0, u1] of c.sc) el("rect", { x: X(u0), y: PAD.t - 4, width: Math.max(1, X(u1) - X(u0)), height: H - PAD.t - PAD.b + 8 }, scG);
     marks = c.passes.map((p) => ({ u: p.u, e: el("circle", { class: "f1-pass", cx: X(p.u), cy: Y(p.r), r: 4 }, marksG) }));
+    const roomy = Y(1) - Y(0) >= 9.5;   /* below ~10px per row the driver codes would print over each other */
     c.slots.forEach((s, k) => {
-      labels[k].textContent = s.finished ? s.code : "";
+      labels[k].textContent = s.finished && roomy ? s.code : "";
       labels[k].setAttribute("y", Y(s.s[SAMPLES]) + 3.5);
     });
     caption(i);
@@ -147,6 +159,7 @@
       if (reveal < 1) again = true;
 
       for (let k = 0; k < SLOTS; k += 1) paths[k].setAttribute("d", pathFor(a, b, k, m));
+      if (hot >= 0) hl.setAttribute("d", paths[hot].getAttribute("d"));
 
       if (still) {
         if (landed !== near) { landed = near; landedAt = now; settle(near); }
@@ -183,5 +196,10 @@
 
   new IntersectionObserver((es) => { visible = es[0].isIntersecting; if (visible) kick(); }).observe(sec);
   new MutationObserver(kick).observe(sec, { attributes: true, attributeFilter: ["style"] });
-  window.addEventListener("resize", () => { W = 0; landed = -1; captioned = -1; kick(); });
+  /* the chart's box changes with the viewport and with the caption's height, so rebuild on any size change */
+  new ResizeObserver(() => {
+    const r = svg.getBoundingClientRect();
+    if (W && Math.abs(r.width - W) < 1 && Math.abs(r.height - H) < 1) return;
+    W = 0; landed = -1; captioned = -1; kick();
+  }).observe(svg);
 })();
