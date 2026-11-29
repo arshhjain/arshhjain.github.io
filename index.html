@@ -273,20 +273,18 @@
 </section>
 
 <!-- DWG 004 RAVE MODE: a night cabin, built for the thing it was made for -->
-<section id="rave" class="pin dark" style="--h:1000vh">
+<section id="rave" class="pin dark" style="--h:640vh">
   <div class="sticky">
     <canvas id="car" aria-label="A car cabin at night, its ambient light lines driven by Rave Mode"></canvas>
     <p class="car-cap" id="carCapA" aria-hidden="true">Built for my desk.</p>
     <p class="car-cap" id="carCapB" aria-hidden="true">Made for a car.</p>
-    <p class="car-cap car-cap-sm" id="carCapC"><span class="chunk">An album-aware</span> <span class="chunk">music-reactive light engine.</span></p>
-    <p class="car-cap car-cap-list" id="carCapD">
-      <span class="cd-row">
-        <span class="cd-line1"><span>Built for</span> <span class="cd-slot"><span class="cd-reel"><i>cars,</i><i>entertainment systems,</i><i>your desk,</i></span></span></span>
-        <span class="cd-wild">And if you're wild enough,</span>
-      </span>
-      <span class="cd-kitchen">even your kitchen.</span>
-    </p>
-    <p class="car-cap car-cap-present" id="carCapE"><small>Presenting</small>Rave Mode</p>
+    <canvas id="raveFlow" aria-hidden="true"></canvas>
+    <div id="raveEdge" aria-hidden="true"></div>
+    <figure id="raveCover" aria-live="polite">
+      <img alt="" width="600" height="600">
+      <figcaption><b></b><span></span></figcaption>
+    </figure>
+    <p class="car-cap car-cap-sm" id="carCapW" aria-hidden="true"></p>
     <div class="rave-inner">
       <header class="sheet-head on-dark">
         <span class="dwg">DWG 004</span>
@@ -298,7 +296,7 @@
         <div class="copy">
           <p class="big">Ambient light that plays along with whatever's on.</p>
           <p>It reads Windows WASAPI loopback directly, with no virtual cables. Bass is the transient energy punching above a moving floor; treble is spectral flux behind a crest-factor gate, so hiss and pads don't strobe. Auto-gain and attack/decay envelopes let a quiet intro and a drop both land, and the colours come from the album art.</p>
-          <p class="port-note">It lights my desk today, but a car cabin is where it belongs: these four light zones are the real strip's four segments, run by a browser port of the same engine.</p>
+          <p class="port-note">It lights my desk today, but a car cabin is where it belongs. The light in this cabin is Rave Mode's own output: main.py run over these clips frame by frame, its colours pulled from each cover.</p>
           <ul class="spec on-dark">
             <li><span>Output</span>UDP → WLED · 50 fps · ~20–30 ms</li>
             <li><span>Rig</span>197 × WS2812B · 4 segments</li>

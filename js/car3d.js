@@ -6,8 +6,10 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 /* DWG 004: Rave Mode in the place it was built for, a car cabin at night.
-   The camera backs in through the driver's window, turns between the front seats, holds while the
-   engine (js/rave-worklet.js) drives the four light zones, then drops out of the passenger window.
+   The camera backs in through the driver's window and settles between the front seats. There, three
+   detents each put one album in the dark cabin: the cover sits alone under a plain dome light with the
+   music filtered, and when the song drops the cover's colours pour out of the artwork and become the
+   cabin. Then it drops out of the passenger window.
    Right-hand drive. Flip RHD to mirror the whole cabin. */
 {
   const RHD = true;
@@ -17,14 +19,12 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   const canvas = document.getElementById("car");
   const capA = document.getElementById("carCapA");
   const capB = document.getElementById("carCapB");
-  const capC = document.getElementById("carCapC");
-  const capD = document.getElementById("carCapD");
-  const capE = document.getElementById("carCapE");
-  const capChunks = [...capC.querySelectorAll(".chunk")];
-  const capSlot = capD.querySelector(".cd-slot"), capReel = capD.querySelector(".cd-reel");
-  const capWords = [...capD.querySelectorAll(".cd-reel i")];
-  let capW = -1;
-  const capKitchen = capD.querySelector(".cd-kitchen");
+  const capW = document.getElementById("carCapW");
+  const flowCv = document.getElementById("raveFlow");
+  const edgeEl = document.getElementById("raveEdge");
+  const coverFig = document.getElementById("raveCover");
+  const coverImg = coverFig.querySelector("img");
+  const coverTitle = coverFig.querySelector("b"), coverArtist = coverFig.querySelector("span");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const bus = () => window.__rave;
   /* latch: true once x reaches `on`, false again only once x drops below on − HYST */
@@ -363,7 +363,20 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   const screenLight = new THREE.PointLight(0x8899ff, 0.25, 1.4, 1.8);
   screenLight.position.set(0, 1.0, -0.4);
   car.add(screenLight);
-  scene.add(new THREE.HemisphereLight(0x3a3f55, 0x050505, 0.18));
+  const hemi = new THREE.HemisphereLight(0x3a3f55, 0x050505, 0.18);
+  scene.add(hemi);
+  /* the dead cabin: one plain dome light, as if the doors had just shut */
+  const dome = new THREE.PointLight(0xfff1dc, 0, 2.6, 1.4);
+  dome.position.set(0, 1.3, 0.25);
+  car.add(dome);
+  const domeLens = box(0.16, 0.012, 0.07, new THREE.MeshBasicMaterial({ color: 0xfff1dc, toneMapped: false }), 0, 1.348, 0.25, 0.004);
+  /* the album's world: three wide lights in the cover's colours, filling headliner, dash and footwells */
+  const worldLights = [
+    { light: new THREE.PointLight(0xffffff, 0, 3.4, 1.2), at: [0, 1.28, 0.55], c: 0, k: 1.5 },
+    { light: new THREE.PointLight(0xffffff, 0, 3.0, 1.2), at: [0, 0.95, -0.35], c: 1, k: 1.3 },
+    { light: new THREE.PointLight(0xffffff, 0, 2.6, 1.3), at: [0, 0.3, 0.05], c: 2, k: 1.6 }
+  ];
+  worldLights.forEach((w) => { w.light.position.set(...w.at); car.add(w.light); });
   const moon = new THREE.DirectionalLight(0x8090b0, 0.25);
   moon.position.set(-3, 6, 2);
   scene.add(moon);
@@ -392,7 +405,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
   /* ---------------- camera path ----------------
      yaw 0 looks forward (-z); negative turns toward +x. Keys mirror with S for left-hand drive. */
-  const DETENT = [0.45, 0.72];
+  const DETENT = [0.2, 0.82];
   const K = [
     [0.00, [1.45, 1.17, 0.06], -90, 1],
     [0.08, [1.05, 1.17, 0.06], -90, 0],
@@ -407,7 +420,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     [0.91, [-0.92, 1.18, 0.06], 90, -10],
     [0.96, [-1.45, 0.95, 0.1], 90, -38],
     [1.00, [-1.85, 0.2, 0.16], 92, -70]
-].map(([t, p, yaw, pitch]) => ({ t, p: [p[0] * S, p[1], p[2]], yaw: yaw * S, pitch }));
+].map(([t, p, yaw, pitch]) => ({ t: t <= 0.45 ? t * (0.2 / 0.45) : 0.82 + (t - 0.72) * (0.18 / 0.28), p: [p[0] * S, p[1], p[2]], yaw: yaw * S, pitch }));
   const cr = (a, b, c, d, u) => {
     const u2 = u * u, u3 = u2 * u;
     return 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3);
@@ -555,11 +568,12 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     out[o + 2] = LIN[Math.min(255, Math.round(bb * k))];
   }
   const tmpLin = new Float32Array(3);
+  let world = 0, domeOn = 0, liveBass = 0;
   function updateLights() {
     const R = bus();
     if (!R) return;
     const E = R.engine;
-    const boost = 1.9; /* linear, so this is gentler than it looks; lines still cross the bloom threshold on hits */
+    const boost = 1.9 * world; /* linear, so this is gentler than it looks; lines still cross the bloom threshold on hits */
     for (let i = 0; i < 197; i++) saturate(E.rs[i], E.gs[i], E.bs[i], ledLin, i * 3);
     for (const z of zones) {
       const rings = z.segs + 1, per = z.radial + 1, n = z.idx.length;
@@ -579,11 +593,146 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
       saturate(r0, g0, b0, tmpLin, 0);
       const m = Math.max(tmpLin[0], tmpLin[1], tmpLin[2]) || 1;
       s.light.color.setRGB(tmpLin[0] / m, tmpLin[1] / m, tmpLin[2] / m);
-      s.light.intensity = lum * s.k * 0.9;
+      s.light.intensity = lum * s.k * 0.9 * world;
     }
+    /* the cover's colours fill the cabin; the bass swells them */
+    const bass = R.on ? E.liveBass || 0 : 0;
+    for (const w of worldLights) {
+      const c = E.cur[w.c] || E.cur[0];
+      saturate(c[0], c[1], c[2], tmpLin, 0);
+      const m = Math.max(tmpLin[0], tmpLin[1], tmpLin[2]) || 1;
+      w.light.color.setRGB(tmpLin[0] / m, tmpLin[1] / m, tmpLin[2] / m);
+      w.light.intensity = world * w.k * (0.55 + 0.9 * bass);
+    }
+    dome.intensity = (1 - world) * 1.15 * domeOn;
+    domeLens.material.color.setRGB(1, 0.95, 0.86).multiplyScalar(0.15 + 0.85 * (1 - world) * domeOn);
+    hemi.intensity = 0.18 + 0.2 * world;
+    liveBass = bass;
     const p = E.cur[1];
     saturate(p[0], p[1], p[2], tmpLin, 0);
     screenLight.color.setRGB(tmpLin[0], tmpLin[1], tmpLin[2]);
+  }
+
+  /* ---------------- inside the album ----------------
+     The cover's pixels become particles. On the drop they burst out of the artwork and keep drifting
+     on a slow, swirling flow field, leaving trails, swelling with the bass. They avoid the middle of
+     the screen a little, so the cabin stays readable while the edges fill up. */
+  const fx = flowCv.getContext("2d");
+  const FLOW_SCALE = mobile ? 0.4 : 0.5;
+  const parts = [];
+  let flowW = 0, flowH = 0, flowAlpha = 0;
+  function sizeFlow() {
+    const r = flowCv.getBoundingClientRect();
+    flowW = Math.max(1, Math.round(r.width * FLOW_SCALE)); flowH = Math.max(1, Math.round(r.height * FLOW_SCALE));
+    if (flowCv.width !== flowW || flowCv.height !== flowH) { flowCv.width = flowW; flowCv.height = flowH; }
+  }
+  const sample = document.createElement("canvas");
+  sample.width = sample.height = 34;
+  const sx2 = sample.getContext("2d", { willReadFrequently: true });
+  function burst() {
+    sizeFlow();
+    const host = flowCv.getBoundingClientRect(), r = coverImg.getBoundingClientRect();
+    if (!coverImg.naturalWidth || !r.width) return;
+    const G = 34;
+    sx2.drawImage(coverImg, 0, 0, G, G);
+    const px = sx2.getImageData(0, 0, G, G).data;
+    parts.length = 0;
+    const cx0 = (r.left + r.width / 2 - host.left) * FLOW_SCALE, cy0 = (r.top + r.height / 2 - host.top) * FLOW_SCALE;
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+      const o = (j * G + i) * 4;
+      let R0 = px[o], G0 = px[o + 1], B0 = px[o + 2];
+      const hi = Math.max(R0, G0, B0);
+      if (hi < 28) continue; /* the black of a cover is its absence of light */
+      const l = (R0 + G0 + B0) / 3; /* push saturation, then lift so dark tones still glow */
+      R0 = l + (R0 - l) * 1.5; G0 = l + (G0 - l) * 1.5; B0 = l + (B0 - l) * 1.5;
+      const lift = 255 / Math.max(1, Math.max(R0, G0, B0));
+      const k = Math.min(lift, 1.6);
+      const x = (r.left - host.left + (i + 0.5) / G * r.width) * FLOW_SCALE;
+      const y = (r.top - host.top + (j + 0.5) / G * r.height) * FLOW_SCALE;
+      const dx = x - cx0, dy = y - cy0, d = Math.hypot(dx, dy) || 1, sp = (260 + Math.random() * 520) * FLOW_SCALE;
+      parts.push({ x, y, vx: dx / d * sp, vy: dy / d * sp, c: `${Math.min(255, R0 * k) | 0},${Math.min(255, G0 * k) | 0},${Math.min(255, B0 * k) | 0}`, s: 0.6 + Math.random() * 1.1, ph: Math.random() * 6.28 });
+    }
+    fx.clearRect(0, 0, flowW, flowH);
+  }
+  function stepFlow(dt, t) {
+    if (!parts.length || flowAlpha < 0.01) return;
+    fx.globalCompositeOperation = "destination-out";
+    fx.fillStyle = `rgba(0,0,0,${0.035 + 0.08 * (1 - world)})`;
+    fx.fillRect(0, 0, flowW, flowH);
+    fx.globalCompositeOperation = "screen";
+    const cx0 = flowW / 2, cy0 = flowH / 2, F = 70 * FLOW_SCALE, rad = (1.5 + 3.2 * liveBass) * (FLOW_SCALE / 0.5);
+    for (const p of parts) {
+      const a = Math.sin(p.x * 0.006 / FLOW_SCALE + t * 0.35) + Math.cos(p.y * 0.007 / FLOW_SCALE - t * 0.27) + Math.sin((p.x - p.y) * 0.003 / FLOW_SCALE + t * 0.18 + p.ph * 0.1);
+      p.vx += Math.cos(a * Math.PI) * F * dt; p.vy += Math.sin(a * Math.PI) * F * dt;
+      /* keep the middle clear: a soft ellipse pushes everything toward the edges of the screen */
+      const ex = (p.x - cx0) / (flowW * 0.4), ey = (p.y - cy0) / (flowH * 0.36), e2 = ex * ex + ey * ey;
+      if (e2 < 1) { const push = (1 - e2) * 420 * FLOW_SCALE * dt; p.vx += ex * push; p.vy += ey * push; }
+      p.vx *= Math.exp(-dt * 1.1); p.vy *= Math.exp(-dt * 1.1);
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.x < 0) { p.x = 0; p.vx = Math.abs(p.vx); } else if (p.x > flowW) { p.x = flowW; p.vx = -Math.abs(p.vx); }
+      if (p.y < 0) { p.y = 0; p.vy = Math.abs(p.vy); } else if (p.y > flowH) { p.y = flowH; p.vy = -Math.abs(p.vy); }
+      fx.fillStyle = `rgba(${p.c},${0.09 + 0.1 * liveBass})`;
+      fx.beginPath(); fx.arc(p.x, p.y, rad * p.s, 0, 6.2832); fx.fill();
+    }
+    fx.globalCompositeOperation = "source-over";
+  }
+  new ResizeObserver(sizeFlow).observe(flowCv);
+
+  /* the three albums, one per detent, and the state of the current one */
+  const ALBUMS = [0, 3, 2]; /* Seven Nation Army, Stolen Dance, Flower In A Hurricane */
+  const STAGE_AT = [0.215, 0.42, 0.62];
+  let stage = -1, phase = "none", stageT = 0, filt = 0.25, lastIndex = -1, capTimer = 0;
+  function showCover(i) {
+    const t = bus() && bus().tracks ? bus().tracks[i] : null;
+    if (!t) return;
+    coverImg.src = t.cover; coverTitle.textContent = t.title; coverArtist.textContent = t.artist;
+    coverFig.classList.remove("burst");
+    requestAnimationFrame(() => coverFig.classList.add("show"));
+  }
+  function caption(text, ms) {
+    clearTimeout(capTimer);
+    if (!text) { capW.classList.remove("on"); return; }
+    capW.textContent = text; capW.classList.add("on");
+    if (ms) capTimer = setTimeout(() => capW.classList.remove("on"), ms);
+  }
+  function enterStage(k, now) {
+    stage = k; stageT = now;
+    const R = bus();
+    if (k < 0) {
+      phase = "none"; coverFig.classList.remove("show", "burst"); caption("");
+      if (R && R.setLoop) R.setLoop(false);
+      return;
+    }
+    phase = "dead";
+    const i = ALBUMS[k];
+    showCover(i);
+    caption(k === 0 ? "Every album has a world." : "");
+    if (R && R.play) {
+      const drop = (R.tracks[i] && R.tracks[i].drop) || 6;
+      R.setLoop(true);
+      R.play(i, k === 0 ? 0 : Math.max(0, drop - 2.6));
+    }
+    lastIndex = i;
+  }
+  function pourOut() {
+    phase = "world";
+    burst();
+    coverFig.classList.add("burst"); coverFig.classList.remove("show");
+    if (stage === 0) caption("Rave Mode puts you in it.", 4200);
+  }
+  function stepStage(now) {
+    const R = bus();
+    const k = latch("s2", shown, STAGE_AT[2]) ? 2 : latch("s1", shown, STAGE_AT[1]) ? 1 : latch("s0", shown, STAGE_AT[0]) ? 0 : -1;
+    if (k !== stage) enterStage(k, now);
+    if (stage < 0 || !R) return;
+    /* someone skipped tracks on the centre screen: that album gets its own dark moment too */
+    if (R.index !== lastIndex && R.index >= 0 && phase === "world") { lastIndex = R.index; phase = "dead"; stageT = now; showCover(R.index); }
+    if (phase === "dead") {
+      const drop = (R.tracks && R.tracks[R.index] && R.tracks[R.index].drop) || 6;
+      const [t] = R.time ? R.time() : [0];
+      const waited = (now - stageT) / 1000;
+      if ((R.on && R.index === lastIndex && t >= drop - 0.04 && waited > 0.5) || (!R.on && waited > 2.6)) pourOut();
+    }
   }
 
   /* ---------------- scroll + render loop ---------------- */
@@ -614,25 +763,29 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     const dk = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dk")) || 0;
     scene.background.copy(PAPER).lerp(NIGHT, dk);
     scene.fog.color.copy(scene.background);
-    const hold = smooth(0.49, 0.52, shown) * (1 - smooth(0.72, 0.76, shown));
+    const hold = smooth(0.2, 0.23, shown) * (1 - smooth(0.82, 0.86, shown));
     holdNow = hold;
     section.style.setProperty("--hold", hold.toFixed(3));
     section.classList.toggle("holding", hold > 0.02);
-    /* desk → car → what it is → where it belongs → presenting, then the car takes the stage.
-       Every caption swap is a detent: it trips at its point, releases a little earlier on the way
-       back, and plays its own timed transition instead of fading with scroll. */
-    capA.classList.toggle("on", band("A", shown, 0, 0.04));
-    capB.classList.toggle("on", band("B", shown, 0.051, 0.085));
-    capC.classList.toggle("on", band("C", shown, 0.095, 0.155));
-    capChunks[0].classList.toggle("on", latch("c0", shown, 0.093));
-    capChunks[1].classList.toggle("on", latch("c1", shown, 0.118));
-    capD.classList.toggle("on", band("D", shown, 0.165, 0.362));
-    const w = latch("w2", shown, 0.245) ? 2 : latch("w1", shown, 0.205) ? 1 : 0;
-    if (w !== capW) { capW = w; capReel.style.transform = `translateY(${-w * 1.12}em)`; capSlot.style.width = capWords[w].offsetWidth + "px"; }
-    capD.classList.toggle("wild", latch("wild", shown, 0.29));
-    capKitchen.classList.toggle("on", latch("kitchen", shown, 0.318));
-    capE.classList.toggle("on", band("E", shown, 0.383, 0.485));
-    const hf = smooth(0.38, 0.45, shown) * (1 - smooth(0.72, 0.8, shown));
+    /* entry captions, then the albums */
+    capA.classList.toggle("on", band("A", shown, 0.004, 0.085));
+    capB.classList.toggle("on", band("B", shown, 0.095, 0.185));
+    stepStage(now);
+    const inWorld = phase === "world";
+    world += ((inWorld ? 1 : 0) - world) * (1 - Math.exp(-dt * (inWorld ? 2.2 : 3.2)));
+    domeOn += ((stage >= 0 || shown < DETENT[0] ? 1 : 0) - domeOn) * (1 - Math.exp(-dt * 3));
+    /* the music stays filtered while the cabin is dead and opens exactly on the drop */
+    filt += ((inWorld || shown > DETENT[1] ? 1 : 0.22) - filt) * (1 - Math.exp(-dt * (inWorld ? 14 : 4)));
+    window.__raveFilter = filt;
+    flowAlpha = world * Math.min(1, dk * 1.4);
+    flowCv.style.opacity = flowAlpha.toFixed(3);
+    stepFlow(dt, now / 1000);
+    edgeEl.style.opacity = (world * Math.min(1, dk * 1.4) * (0.45 + 0.55 * liveBass)).toFixed(3);
+    if ((frameN & 7) === 0 && bus()) {
+      const c = bus().engine.cur, css = (q) => `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0})`;
+      edgeEl.style.setProperty("--g1", css(c[0])); edgeEl.style.setProperty("--g2", css(c[1])); edgeEl.style.setProperty("--g3", css(c[2]));
+    }
+    const hf = smooth(0.13, 0.2, shown) * (1 - smooth(0.82, 0.88, shown));
     if (Math.abs(hf - holdFov) > 0.002) { holdFov = hf; camera.fov = baseFov + 14 * hf; camera.updateProjectionMatrix(); }
 
     updateLights();

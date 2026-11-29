@@ -21,11 +21,11 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
 
   /* Shuffled in the Rave Mode section. cover is optional: its palette drives the LEDs. */
   const PLAYLIST = [
-    { src: "assets/audio/seven-nation-army.mp3", title: "Seven Nation Army", artist: "The White Stripes", cover: "assets/audio/seven-nation-army.jpg" },
-    { src: "assets/audio/father-stretch-my-hands.mp3", title: "Father Stretch My Hands Pt. 1", artist: "Kanye West", cover: "assets/audio/father-stretch-my-hands.jpg" },
-    { src: "assets/audio/flower-in-a-hurricane.mp3", title: "Flower In A Hurricane", artist: "Justice ft. Tame Impala, SZA, King Gizzard & the Lizard Wizard", cover: "assets/audio/flower-in-a-hurricane.jpg" },
-    { src: "assets/audio/stolen-dance.mp3", title: "Stolen Dance", artist: "Milky Chance", cover: "assets/audio/stolen-dance.jpg" },
-    { src: "assets/audio/willow.mp3", title: "willow", artist: "Taylor Swift", cover: "assets/audio/willow.jpg" }
+    { src: "assets/audio/seven-nation-army.mp3", title: "Seven Nation Army", artist: "The White Stripes", cover: "assets/audio/seven-nation-army.jpg", drop: 6.0 },
+    { src: "assets/audio/father-stretch-my-hands.mp3", title: "Father Stretch My Hands Pt. 1", artist: "Kanye West", cover: "assets/audio/father-stretch-my-hands.jpg", drop: 6.0 },
+    { src: "assets/audio/flower-in-a-hurricane.mp3", title: "Flower In A Hurricane", artist: "Justice ft. Tame Impala, SZA, King Gizzard & the Lizard Wizard", cover: "assets/audio/flower-in-a-hurricane.jpg", drop: 6.0 },
+    { src: "assets/audio/stolen-dance.mp3", title: "Stolen Dance", artist: "Milky Chance", cover: "assets/audio/stolen-dance.jpg", drop: 6.0 },
+    { src: "assets/audio/willow.mp3", title: "willow", artist: "Taylor Swift", cover: "assets/audio/willow.jpg", drop: 6.0 }
   ];
 
   /* Fusion 360 turntable / exploded clips (shown only if the file exists) */
@@ -814,8 +814,10 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     return true;
   }
 
+  let curIndex = -1;
   function loadTrack(i) {
     const t = PLAYLIST[i];
+    curIndex = i;
     audio.src = t.src;
     loadNative(t.src);
     pTitle.textContent = t.title;
@@ -888,7 +890,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     /* the engine hears the raw signal; the visitor hears it through distance */
     src.connect(lpf).connect(gainNode).connect(ctx.destination);
     try {
-      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2611250336");
+      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2611291437");
       worklet = new AudioWorkletNode(ctx, "rave-engine", {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
         processorOptions: { cfg: { ...CFG, palette: engine.target } }
@@ -955,6 +957,19 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   pPrev.addEventListener("click", prevTrack);
   window.__rave.next = () => { if (!started) setSound(true); else nextTrack(); };
   window.__rave.time = () => [audio.currentTime || 0, audio.duration || 0];
+  /* the cabin picks albums itself: load a given track, start it at a given second */
+  window.__rave.tracks = PLAYLIST;
+  Object.defineProperty(window.__rave, "index", { get: () => curIndex });
+  window.__rave.play = async (i, at = 0) => {
+    pos_i = Math.max(0, order.indexOf(i));
+    if (!started) { if (wantSound) await setSound(true); else loadTrack(i); }
+    else if (curIndex !== i) loadTrack(i);
+    const seek = () => { try { audio.currentTime = at; } catch (e) { /* not seekable yet */ } };
+    if (audio.readyState >= 1) seek();
+    else { audio.addEventListener("loadedmetadata", seek, { once: true }); audio.addEventListener("canplay", () => { if (Math.abs(audio.currentTime - at) > 0.6 && audio.currentTime < at) seek(); }, { once: true }); }
+    if (soundOn) audio.play().catch(() => {});
+  };
+  window.__rave.setLoop = (b) => { audio.loop = !!b; };
   Object.defineProperty(window.__rave, "want", { get: () => wantSound });
   pPlay.addEventListener("change", () => { wantSound = pPlay.checked; setSound(pPlay.checked); });
   pNext.addEventListener("click", () => { if (!started) setSound(true); else nextTrack(); });
@@ -990,9 +1005,11 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
       gain = Math.pow(1 - e, 1.7);
       cutoff = 20000 * Math.pow(220 / 20000, Math.pow(e, 0.75));
     }
+    const hold = window.__raveFilter;
+    if (r.top <= 0 && hold !== undefined) cutoff = Math.min(cutoff, 20000 * Math.pow(480 / 20000, 1 - hold));
     if (ctx && soundOn) {
       gainNode.gain.setTargetAtTime(gain, ctx.currentTime, 0.12);
-      lpf.frequency.setTargetAtTime(cutoff, ctx.currentTime, 0.1);
+      lpf.frequency.setTargetAtTime(cutoff, ctx.currentTime, hold !== undefined && hold > 0.98 ? 0.03 : 0.1);
     }
   }
 
