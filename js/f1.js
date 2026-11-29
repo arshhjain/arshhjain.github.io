@@ -8,6 +8,8 @@
   const NS = "http://www.w3.org/2000/svg";
   const $ = (id) => document.getElementById(id);
   const STOPS = JSON.parse($("f1Stops").textContent);
+  const MODELS = JSON.parse($("f1Models").textContent);
+  const modelSvg = $("f1Model"), factsEl = $("f1Facts");
   const lines = [...sec.querySelectorAll(".f1-line")];
   const svg = $("f1Chart"), num = $("f1Num"), raceEl = $("f1Race"), avgEl = $("f1Avg");
   const LAST = 3, SAMPLES = 220, SLOTS = 20, DRAW_MS = 1500, MARK_MS = 1400;
@@ -106,6 +108,85 @@
     if (i >= 0) { labels[i].classList.add("hot"); hl.setAttribute("d", paths[i].getAttribute("d")); }
   }
 
+  /* ---------- circuit model: real heights (×3), raised from flat when a stop lands ----------
+     Each point carries its left/right road edge at ground level (iso-projected) and its full lift. Segments are
+     painted back to front (by ground depth): two walls from the road edge down to the base slab, then the road. */
+  const BASE = 3.5, RISE_MS = 1500;
+  let modelI = -1, riseFrom = 0, riseRaf = 0;
+  function drawModel(m, r) {
+    const p = m.pts, n = p.length, segs = [];
+    for (let j = 0; j < n; j += 1) {
+      const a = p[j], b = p[(j + 1) % n];
+      segs.push([(a[1] + a[3] + b[1] + b[3]) / 4, a, b]);
+    }
+    segs.sort((u, v) => u[0] - v[0]);
+    const f = (v) => v.toFixed(1);
+    let ground = "", body = "";
+    for (const [, a, b] of segs) {
+      const ha = a[4] * r, hb = b[4] * r;
+      ground += `M${f(a[0])} ${f(a[1] + BASE)}L${f(b[0])} ${f(b[1] + BASE)}L${f(b[2])} ${f(b[3] + BASE)}L${f(a[2])} ${f(a[3] + BASE)}Z`;
+      for (const [x0, y0, x1, y1] of [[a[0], a[1], b[0], b[1]], [a[2], a[3], b[2], b[3]]]) {
+        body += `<path class="wall" d="M${f(x0)} ${f(y0 - ha)}L${f(x1)} ${f(y1 - hb)}L${f(x1)} ${f(y1 + BASE)}L${f(x0)} ${f(y0 + BASE)}Z"/>`;
+      }
+      body += `<path class="top" d="M${f(a[0])} ${f(a[1] - ha)}L${f(b[0])} ${f(b[1] - hb)}L${f(b[2])} ${f(b[3] - hb)}L${f(a[2])} ${f(a[3] - ha)}Z"/>`;
+    }
+    mdlG.innerHTML = `<path class="gnd" d="${ground}" transform="translate(4 7)"/>${body}`;
+    rise = r;
+  }
+
+  /* ---------- cars: simulated telemetry ----------
+     MODELS[i].t / .v are a lap simulation on the real geometry and gradients (cornering grip with downforce,
+     power-limited acceleration, braking), cumulative lap time and km/h per point. Cars follow it at PLAY× real time
+     with fixed time gaps, so the train compresses under braking and stretches on straights like a real one. */
+  const PLAY = 8, GAPS = [0, 0.7, 1.5, 2.1, 3.0, 3.8];
+  let rise = 0, carT0 = 0, carRaf = 0;
+  const mdlG = el("g", {}, modelSvg), carG = el("g", { class: "cars" }, modelSvg);
+  const spdEl = el("text", { class: "spd", x: 4, y: 11 }, modelSvg);
+  const carDots = GAPS.map((_, k) => el("circle", { class: k ? "car" : "car lead", r: k ? 2.1 : 2.6 }, carG));
+  function carAt(m, tau) {
+    const t = m.t, n = t.length;
+    tau = ((tau % m.lap) + m.lap) % m.lap;
+    let lo = 0, hi = n - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (t[mid] <= tau) lo = mid; else hi = mid - 1; }
+    const j = (lo + 1) % n, span = (j ? t[j] : m.lap) - t[lo], f = span > 0 ? (tau - t[lo]) / span : 0;
+    const a = m.pts[lo], b = m.pts[j];
+    const cx = (a[0] + a[2] + (b[0] + b[2] - a[0] - a[2]) * f) / 2;
+    const cy = (a[1] + a[3] + (b[1] + b[3] - a[1] - a[3]) * f) / 2 - (a[4] + (b[4] - a[4]) * f) * rise;
+    return [cx, cy, m.v[lo] + (m.v[j] - m.v[lo]) * f];
+  }
+  function drawCars(now) {
+    const m = MODELS[modelI];
+    if (!m) return;
+    const tau = ((now - carT0) / 1000) * PLAY;
+    GAPS.forEach((g, k) => {
+      const [x, y, v] = carAt(m, tau - g);
+      carDots[k].setAttribute("cx", x.toFixed(1)); carDots[k].setAttribute("cy", y.toFixed(1));
+      if (!k) spdEl.textContent = `${Math.round(v)} km/h`;
+    });
+  }
+  function carLoop(now) {
+    carRaf = 0;
+    drawCars(now);
+    if (visible && !ended && !reduceMotion) carRaf = requestAnimationFrame(carLoop);
+  }
+  const runCars = () => { if (!carRaf && !reduceMotion) carRaf = requestAnimationFrame(carLoop); };
+  function showModel(i) {
+    if (i === modelI) return;
+    modelI = i;
+    factsEl.textContent = MODELS[i].facts;
+    carT0 = performance.now();
+    if (reduceMotion) { rise = 1; drawCars(carT0 + 4000); } else runCars();
+    cancelAnimationFrame(riseRaf);
+    if (reduceMotion) { drawModel(MODELS[i], 1); return; }
+    riseFrom = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - riseFrom) / RISE_MS);
+      drawModel(MODELS[modelI], 1 - Math.pow(1 - t, 3));
+      if (t < 1) riseRaf = requestAnimationFrame(step);
+    };
+    riseRaf = requestAnimationFrame(step);
+  }
+
   /* marks, labels and the tally belong to one settled race */
   function settle(i) {
     const c = charts[i];
@@ -125,9 +206,8 @@
     if (i === captioned) return;
     captioned = i;
     const c = charts[i], s = STOPS[i];
-    sec.querySelectorAll(".f1-trk, .f1-bg").forEach((g) => g.classList.toggle("on", +g.dataset.stop === i));
-    const trk = sec.querySelector(`.f1-trk[data-stop="${i}"]`);
-    if (trk) $("f1Facts").textContent = trk.dataset.facts;
+    sec.querySelectorAll(".f1-bg").forEach((g) => g.classList.toggle("on", +g.dataset.stop === i));
+    showModel(i);
     raceEl.textContent = `${c.race.circuit} ${c.race.year}`;
     avgEl.innerHTML = `${s.avg.toFixed(1)} a race on average · ${s.rank} of 28 · <b>${s.verdict}</b>`;
     axis.end.textContent = `LAP ${c.laps}`;
@@ -185,7 +265,7 @@
 
     if (near !== lineOn) { lines.forEach((l, i) => l.classList.toggle("on", i === near)); lineOn = near; }
     const end = raw > LAST + 0.5;
-    if (end !== ended) { sec.classList.toggle("f1-end", end); ended = end; }
+    if (end !== ended) { sec.classList.toggle("f1-end", end); ended = end; if (!end) runCars(); }
     if (again && visible) raf = requestAnimationFrame(frame);
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
@@ -197,7 +277,7 @@
   if (window.F1_LAPS) ready(window.F1_LAPS);
   else fetch("f1/laps.json?v=2611290100").then((r) => r.json()).then(ready).catch(() => sec.classList.add("f1-nodata"));
 
-  new IntersectionObserver((es) => { visible = es[0].isIntersecting; if (visible) kick(); }).observe(sec);
+  new IntersectionObserver((es) => { visible = es[0].isIntersecting; if (visible) { kick(); runCars(); } }).observe(sec);
   new MutationObserver(kick).observe(sec, { attributes: true, attributeFilter: ["style"] });
   /* the chart's box changes with the viewport and with the caption's height, so rebuild on any size change */
   new ResizeObserver(() => {
