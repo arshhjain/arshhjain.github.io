@@ -718,6 +718,8 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   const dropOf = (i) => { const R = bus(); return (R && R.tracks && R.tracks[i] && R.tracks[i].drop) || 6; };
   function stepStage(now, p) {
     const R = bus();
+    /* on the way in, the muffled music is already the first album, so the cover doesn't change the song */
+    if (stage < 0 && p < COVER_AT[0] && R && R.on && R.play && R.index !== ALBUMS[0]) { R.setLoop(true); R.play(ALBUMS[0], 0); }
     let k = -1;
     for (let j = 0; j < 3; j++) if (latch("c" + j, p, COVER_AT[j])) k = j;
     const d = k >= 0 && latch("d" + k, p, DROP_AT[k]);
@@ -733,7 +735,9 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
       phase = "dead"; burstT = -1; fx.clearRect(0, 0, flowW, flowH);
       showCover(i, true);
       caption(k === 0 ? "Every album has a world." : "");
-      if (R && R.play) R.play(i, Math.max(0, dropOf(i) - 5));
+      /* already playing this album's build-up (from the approach)? let it run instead of jumping */
+      const t = R && R.time ? R.time()[0] : 0;
+      if (R && R.play && !(R.index === i && R.on && (albumChanged || t < dropOf(i) - 1))) R.play(i, Math.max(0, dropOf(i) - 5));
       return;
     }
     phase = "world";
