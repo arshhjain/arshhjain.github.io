@@ -798,9 +798,13 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
        wide open only once a cover has broken into the cabin (and on the way out) */
     filt += ((inWorld || shown > DETENT[1] ? 1 : 0.3) - filt) * (1 - Math.exp(-dt * (inWorld ? 16 : 3)));
     window.__raveFilter = filt;
-    flowCv.style.opacity = Math.min(1, dk * 1.4).toFixed(3);
+    flowCv.style.opacity = (Math.min(1, dk * 1.4) * (1 - smooth(0.86, 0.97, Math.max(target, shown)))).toFixed(3);
     stepFlow(now);
-    edgeEl.style.opacity = (world * Math.min(1, dk * 1.4) * (0.3 + 0.4 * liveBass)).toFixed(3);
+    /* the surround glow lets go as the camera goes through the passenger window, and is fully gone
+       before the section unpins, so its edge never slides up the page as a hard line.
+       Uses the raw scroll, not the eased camera, so a fast scroll can't outrun it. */
+    const leave = 1 - smooth(0.86, 0.97, Math.max(target, shown));
+    edgeEl.style.opacity = (world * leave * Math.min(1, dk * 1.4) * (0.3 + 0.4 * liveBass)).toFixed(3);
     if ((frameN & 7) === 0 && bus()) {
       const c = bus().engine.cur, css = (q) => `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0})`;
       edgeEl.style.setProperty("--g1", css(c[0])); edgeEl.style.setProperty("--g2", css(c[1])); edgeEl.style.setProperty("--g3", css(c[2]));
