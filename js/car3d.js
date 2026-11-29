@@ -405,7 +405,8 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
   /* ---------------- camera path ----------------
      yaw 0 looks forward (-z); negative turns toward +x. Keys mirror with S for left-hand drive. */
-  const DETENT = [0.2, 0.82];
+  /* seated by 0.15, so "Made for a car." lands with the camera already between the seats, before album 1's cover at 0.215 */
+  const DETENT = [0.15, 0.82];
   const K = [
     [0.00, [1.45, 1.17, 0.06], -90, 1],
     [0.08, [1.05, 1.17, 0.06], -90, 0],
@@ -420,11 +421,44 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     [0.91, [-0.92, 1.18, 0.06], 90, -10],
     [0.96, [-1.45, 0.95, 0.1], 90, -38],
     [1.00, [-1.85, 0.2, 0.16], 92, -70]
-].map(([t, p, yaw, pitch]) => ({ t: t <= 0.45 ? t * (0.2 / 0.45) : 0.82 + (t - 0.72) * (0.18 / 0.28), p: [p[0] * S, p[1], p[2]], yaw: yaw * S, pitch }));
+].map(([t, p, yaw, pitch]) => ({ t: t <= 0.45 ? t * (DETENT[0] / 0.45) : 0.82 + (t - 0.72) * (0.18 / 0.28), p: [p[0] * S, p[1], p[2]], yaw: yaw * S, pitch }));
   const cr = (a, b, c, d, u) => {
     const u2 = u * u, u3 = u2 * u;
     return 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3);
   };
+  /* the camera legs are detents, not scrubs: crossing ENTRY_TRIP plays the whole climb in as one timed move,
+     crossing EXIT_TRIP plays the climb out, each on an S-curve (smootherstep), at their own pace whatever the
+     scroll speed. Below the untrip point the leg plays back. The page is held at the trip point while a leg plays
+     (window.__detentLock), so a flick of the wheel can't scroll the cabin away mid-move. */
+  const sCurve = (u) => u * u * u * (u * (u * 6 - 15) + 10);
+  const ENTRY_TRIP = 0.09, ENTRY_UNTRIP = 0.07, EXIT_TRIP = 0.84, EXIT_UNTRIP = 0.81;
+  const ENTRY_S = 3.2, EXIT_S = 3.4, BACK_S = 2.0;
+  let legIn = 0, legOut = 0, inOn = false, outOn = false, legsInit = false;
+  function stepLegs(p, dt) {
+    const wasIn = inOn, wasOut = outOn;
+    if (!inOn && p >= ENTRY_TRIP) inOn = true; else if (inOn && p < ENTRY_UNTRIP) inOn = false;
+    if (!outOn && p >= EXIT_TRIP) outOn = true; else if (outOn && p < EXIT_UNTRIP) outOn = false;
+    if (!legsInit) { legsInit = true; legIn = inOn ? 1 : 0; legOut = outOn ? 1 : 0; return; }
+    if (window.__detentLock) {
+      if (inOn !== wasIn) window.__detentLock(section, inOn ? ENTRY_TRIP + 0.005 : ENTRY_UNTRIP - 0.005, (inOn ? ENTRY_S : BACK_S) * 1000);
+      else if (outOn !== wasOut) window.__detentLock(section, outOn ? EXIT_TRIP + 0.005 : EXIT_UNTRIP - 0.005, (outOn ? EXIT_S : BACK_S) * 1000);
+    }
+    /* a jump far past a leg (a nav link, a deep link) finishes it quickly instead of replaying it off-screen */
+    const farIn = (inOn && p > 0.2) || (!inOn && p < 0.02);
+    const farOut = (outOn && p > 0.97) || (!outOn && p < 0.75);
+    const step = (v, on, fwdS, far) => {
+      const rate = (far ? 6 : 1) / (on ? fwdS : BACK_S);
+      return on ? Math.min(1, v + dt * rate) : Math.max(0, v - dt * rate);
+    };
+    legIn = step(legIn, inOn, ENTRY_S, farIn);
+    legOut = step(legOut, outOn, EXIT_S, farOut);
+  }
+  /* camera path parameter from the two legs: 0 → DETENT[0] climbing in, held between, DETENT[1] → 1 climbing out */
+  function camParam() {
+    if (legOut > 0) return DETENT[1] + (1 - DETENT[1]) * sCurve(legOut);
+    if (legIn < 1) return DETENT[0] * sCurve(legIn);
+    return (DETENT[0] + DETENT[1]) / 2;
+  }
   function pose(t) {
     if (t >= DETENT[0] && t <= DETENT[1]) { const k = K[6]; return { x: k.p[0], y: k.p[1], z: k.p[2], yaw: k.yaw, pitch: k.pitch }; }
     let i = 0;
@@ -757,7 +791,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   }
 
   /* ---------------- scroll + render loop ---------------- */
-  let visible = false, shown = 0, frameN = 0;
+  let visible = false, frameN = 0;
   new IntersectionObserver((e) => { visible = e[0].isIntersecting; if (visible) resize(); }, { rootMargin: "200px 0px" }).observe(section);
   const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   function progress() {
@@ -774,9 +808,10 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     last = now;
     if (!visible) return;
     const target = reduceMotion ? 0.58 : progress();
-    shown += (target - shown) * (1 - Math.exp(-dt * 9));
-    window.__carShown = shown;
-    const P = pose(shown);
+    stepLegs(target, dt);
+    const camT = reduceMotion ? 0.5 : camParam();
+    window.__carShown = camT;
+    const P = pose(camT);
     camera.position.set(P.x, P.y, P.z);
     camera.rotation.set(THREE.MathUtils.degToRad(P.pitch), THREE.MathUtils.degToRad(P.yaw), 0);
 
@@ -784,36 +819,35 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     const dk = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dk")) || 0;
     scene.background.copy(PAPER).lerp(NIGHT, dk);
     scene.fog.color.copy(scene.background);
-    const hold = smooth(0.2, 0.23, shown) * (1 - smooth(0.82, 0.86, shown));
+    const hold = smooth(0.85, 1, legIn) * (1 - smooth(0, 0.25, legOut));
     holdNow = hold;
     section.style.setProperty("--hold", hold.toFixed(3));
     section.classList.toggle("holding", hold > 0.02);
     /* entry captions, then the albums */
-    capA.classList.toggle("on", band("A", shown, 0.004, 0.085));
-    capB.classList.toggle("on", band("B", shown, 0.095, 0.185));
+    /* "Built for my desk." while outside; "Made for a car." only once the camera has settled between the seats */
+    capA.classList.toggle("on", band("A", target, 0.004, 0.085) && legIn < 0.3);
+    capB.classList.toggle("on", legIn >= 0.98 && legOut === 0 && target < 0.208);
     stepStage(now, target);
     const inWorld = phase === "world";
     /* the cabin lights as the colour lands, and fades back to the dome light between albums */
     const wt = inWorld ? (burstT >= 0 ? arrived : 1) : 0;
     world += (wt - world) * (1 - Math.exp(-dt * (inWorld ? 5 : 3.2)));
-    domeOn += ((stage >= 0 || shown < DETENT[0] ? 1 : 0) - domeOn) * (1 - Math.exp(-dt * 3));
+    domeOn += ((stage >= 0 || legIn < 1 ? 1 : 0) - domeOn) * (1 - Math.exp(-dt * 3));
     /* behind glass while the cover waits; wide open from the drop on */
     /* muffled from the moment you approach until the first drop, muffled again at every new cover,
        wide open only once a cover has broken into the cabin (and on the way out) */
-    filt += ((inWorld || shown > DETENT[1] ? 1 : 0.3) - filt) * (1 - Math.exp(-dt * (inWorld ? 16 : 3)));
+    filt += ((inWorld || legOut > 0 ? 1 : 0.3) - filt) * (1 - Math.exp(-dt * (inWorld ? 16 : 3)));
     window.__raveFilter = filt;
-    flowCv.style.opacity = (Math.min(1, dk * 1.4) * (1 - smooth(0.86, 0.97, Math.max(target, shown)))).toFixed(3);
+    /* the glow lets go during the second half of the climb out, and is always gone before the section unpins */
+    const leave = Math.min(1 - smooth(0.45, 0.95, legOut), 1 - smooth(0.97, 0.995, target));
+    flowCv.style.opacity = (Math.min(1, dk * 1.4) * leave).toFixed(3);
     stepFlow(now);
-    /* the surround glow lets go as the camera goes through the passenger window, and is fully gone
-       before the section unpins, so its edge never slides up the page as a hard line.
-       Uses the raw scroll, not the eased camera, so a fast scroll can't outrun it. */
-    const leave = 1 - smooth(0.86, 0.97, Math.max(target, shown));
     edgeEl.style.opacity = (world * leave * Math.min(1, dk * 1.4) * (0.3 + 0.4 * liveBass)).toFixed(3);
     if ((frameN & 7) === 0 && bus()) {
       const c = bus().engine.cur, css = (q) => `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0})`;
       edgeEl.style.setProperty("--g1", css(c[0])); edgeEl.style.setProperty("--g2", css(c[1])); edgeEl.style.setProperty("--g3", css(c[2]));
     }
-    const hf = smooth(0.13, 0.2, shown) * (1 - smooth(0.82, 0.88, shown));
+    const hf = smooth(0.55, 1, legIn) * (1 - smooth(0, 0.4, legOut));
     if (Math.abs(hf - holdFov) > 0.002) { holdFov = hf; camera.fov = baseFov + 14 * hf; camera.updateProjectionMatrix(); }
 
     updateLights();

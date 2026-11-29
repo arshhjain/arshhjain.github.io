@@ -7,15 +7,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-  /* a reload (F5, Ctrl+Shift+R) always starts from the top, gate and all: drop the #section and the restored scroll.
-     Ordinary in-page links and shared #links still land where they point. */
-  const navEntry = performance.getEntriesByType("navigation")[0];
-  if (navEntry && navEntry.type === "reload") {
-    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
-    window.scrollTo(0, 0);
-    window.addEventListener("load", () => window.scrollTo(0, 0), { once: true });
-  }
+  /* a reload keeps the visitor where they were: the browser restores the scroll position, and there is no gate to re-arm */
 
   /* ================= content lists ================= */
 
@@ -42,8 +34,9 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     else el.addEventListener("load", ok, { once: true });
   }
 
+  /* night-sky photos: the strip only exists once there are photos to fill it */
   const skyStrip = document.getElementById("skyStrip");
-  SKY.forEach((src) => {
+  if (skyStrip) SKY.forEach((src) => {
     const img = new Image();
     img.alt = "Night sky, shot on iPhone";
     img.loading = "lazy";
@@ -121,14 +114,13 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   /* ================= pinned scenes ================= */
   const pins = [...document.querySelectorAll(".pin")];
 
-  /* hero: the page stays put until the first tap. That tap explodes the stack (and arms the sound);
-     after it, the explode is just scroll, so scrolling back up collapses it. A tap toggles either way. */
+  /* hero: scrolling works from the first frame. The first scroll trips the explode detent; clicking the stack
+     toggles it too. Nothing blocks the page and nothing starts sound. */
   const hero = document.getElementById("hero");
   const explodeBtn = document.getElementById("explodeBtn");
   const root = document.documentElement;
-  let heroLocked = !location.hash && window.scrollY < 4;
+  let heroLocked = false;
   let scrollAnim = null;
-  if (heroLocked) root.classList.add("hero-locked");
   const heroSpan = () => hero.offsetHeight - window.innerHeight;
   function unlockHero() {
     if (!heroLocked) return;
@@ -136,14 +128,16 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     root.classList.remove("hero-locked");
   }
   let autoScrolling = false;
-  function scrollToY(y) {
+  /* opts.dur: glide length in ms; opts.inOut: ease in AND out (a camera move), instead of a fast start */
+  function scrollToY(y, opts = {}) {
     cancelAnimationFrame(scrollAnim);
     autoScrolling = true;
-    const from = window.scrollY, t0 = performance.now(), dur = reduceMotion ? 1 : 1100;
+    const from = window.scrollY, t0 = performance.now(), dur = reduceMotion ? 1 : (opts.dur || 1100);
+    const ease = opts.inOut ? (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2) : (u) => 1 - Math.pow(1 - u, 4);
     const step = (now) => {
-      const u = clamp((now - t0) / dur, 0, 1), e = 1 - Math.pow(1 - u, 4);
+      const u = clamp((now - t0) / dur, 0, 1), e = ease(u);
       window.scrollTo({ top: from + (y - from) * e, behavior: "instant" });
-      if (u < 1) scrollAnim = requestAnimationFrame(step); else autoScrolling = false;
+      if (u < 1) scrollAnim = requestAnimationFrame(step); else { autoScrolling = false; if (opts.then) opts.then(); }
     };
     scrollAnim = requestAnimationFrame(step);
   }
@@ -198,7 +192,6 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     const open = wasLocked ? true : force !== undefined ? force : p < 0.5;
     if (!wasLocked && force === true && p >= 0.5) return;
     scrollToY(open ? heroSpan() : 0);
-    if (window.__rave && window.__rave.wake) window.__rave.wake();
   }
   /* trying to scroll before tapping gives the note a nudge instead */
   const annot = hero.querySelector(".annot");
@@ -309,8 +302,112 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     });
   }
 
+  /* ---------- wayfinding: current sheet in the top bar, progress through it, matching nav item ---------- */
+  const sheetEls = [...document.querySelectorAll("[data-sheet]")];
+  const sheetNow = document.getElementById("sheetNow");
+  const sheetProg = document.getElementById("sheetProg");
+  const navLinks = [...document.querySelectorAll("#siteNav a[data-for]")];
+  let lastSheet = null;
+  function updateSheet() {
+    const vh = window.innerHeight, mid = vh * 0.5;
+    let cur = sheetEls[0];
+    for (const el of sheetEls) if (el.getBoundingClientRect().top <= mid) cur = el;
+    const r = cur.getBoundingClientRect();
+    const span = Math.max(1, r.height - vh);
+    const prog = r.height > vh ? clamp(-r.top / span, 0, 1) : clamp((mid - r.top) / Math.max(1, r.height), 0, 1);
+    sheetProg.style.transform = `scaleX(${prog.toFixed(4)})`;
+    if (cur === lastSheet) return;
+    lastSheet = cur;
+    sheetNow.textContent = cur.dataset.sheet;
+    for (const a of navLinks) {
+      if (a.dataset.for.split(" ").includes(cur.id)) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    }
+  }
+
+  /* ---------- sheet steppers: up/down buttons that jump a project sheet to its previous/next state ----------
+     Each stop sits just past a detent's trip point (or inside a caption band), so a click lands on a settled state
+     and the sheet's own timed animation plays exactly as if the visitor had scrolled there. Past the last state,
+     "next" goes on to the following sheet; before the first, "previous" goes back to the one above. */
+  const STEP_STOPS = {
+    lecturelens: [0.03, 0.23, 0.53, 0.82],
+    turbine: [0.03, 0.15, 0.37, 0.59, 0.82],
+    f1: [0.03, 0.17, 0.36, 0.55, 0.76],
+    rave: [0.04, 0.18, 0.235, 0.31, 0.44, 0.51, 0.64, 0.71],
+    cad: [0.03, 0.25, 0.6]
+  };
+  const stepSections = [];
+  const pinSpan = (sec) => Math.max(1, sec.offsetHeight - window.innerHeight);
+  const pinTop = (sec) => sec.getBoundingClientRect().top + window.scrollY;
+  const pinProg = (sec) => clamp((window.scrollY - pinTop(sec)) / pinSpan(sec), 0, 1);
+  const stopIndex = (stops, p) => { let i = 0; for (let k = 0; k < stops.length; k++) if (p >= stops[k] - 0.012) i = k; return i; };
+  for (const [id, stops] of Object.entries(STEP_STOPS)) {
+    const sec = document.getElementById(id);
+    const sticky = sec && sec.querySelector(".sticky");
+    if (!sticky) continue;
+    const name = (sec.dataset.sheet || id).split("·").pop().trim();
+    const box = document.createElement("div");
+    box.className = "stepper";
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", `${name}: step through the animation`);
+    box.innerHTML =
+      `<button type="button" class="step-btn" data-dir="-1" aria-label="Previous state">` +
+        `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8 L6 4 L10 8"/></svg></button>` +
+      `<span class="step-count" aria-live="polite"><b>1</b> / ${stops.length}</span>` +
+      `<button type="button" class="step-btn" data-dir="1" aria-label="Next state">` +
+        `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4 L6 8 L10 4"/></svg></button>`;
+    sticky.appendChild(box);
+    const entry = { sec, stops, count: box.querySelector(".step-count b"), last: -1 };
+    stepSections.push(entry);
+    box.addEventListener("click", (e) => {
+      const btn = e.target.closest(".step-btn");
+      if (!btn) return;
+      const dir = +btn.dataset.dir, p = pinProg(sec), i = stopIndex(stops, p);
+      const glide = {};
+      /* leaving Rave Mode: step onto the climb-out trip point, let the camera finish getting out of the car
+         (its own 3.4 s animation), then carry on into the next sheet */
+      if (id === "rave" && dir > 0 && stops[i + 1] === undefined) {
+        const after = sec.nextElementSibling;
+        scrollToY(pinTop(sec) + 0.85 * pinSpan(sec), { then: () => setTimeout(() => after && scrollToY(pinTop(after)), 3500) });
+        return;
+      }
+      if (dir > 0) {
+        const next = stops[i + 1];
+        if (next !== undefined) scrollToY(pinTop(sec) + next * pinSpan(sec), glide);
+        else { const after = sec.nextElementSibling; if (after) scrollToY(pinTop(after)); }
+      } else {
+        /* part-way past a state: go back to it; sitting on it: go to the one before */
+        const prev = p > stops[i] + 0.03 ? stops[i] : stops[i - 1];
+        if (prev !== undefined) scrollToY(pinTop(sec) + prev * pinSpan(sec), glide);
+        else {
+          let before = sec.previousElementSibling;
+          while (before && !before.matches("section")) before = before.previousElementSibling;
+          if (before) scrollToY(pinTop(before));
+        }
+      }
+    });
+  }
+  function updateSteppers() {
+    for (const s of stepSections) {
+      const r = s.sec.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > window.innerHeight) continue;
+      const i = stopIndex(s.stops, pinProg(s.sec));
+      if (i !== s.last) { s.last = i; s.count.textContent = String(i + 1); }
+    }
+  }
+
+  /* ---------- small-screen menu ---------- */
+  const menuBtn = document.getElementById("menuBtn");
+  const siteNav = document.getElementById("siteNav");
+  const setMenu = (open) => { menuBtn.setAttribute("aria-expanded", String(open)); document.body.classList.toggle("menu-open", open); };
+  menuBtn.addEventListener("click", () => setMenu(menuBtn.getAttribute("aria-expanded") !== "true"));
+  siteNav.addEventListener("click", (e) => { if (e.target.closest("a")) setMenu(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
+
   let lastDk = -1;
   function updatePins() {
+    updateSheet();
+    updateSteppers();
     const vh = window.innerHeight;
     for (const s of pins) {
       const r = s.getBoundingClientRect();
@@ -889,32 +986,36 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     } else audio.pause();
     soundOn = on;
     soundBtn.setAttribute("aria-pressed", String(on));
-    soundLabel.textContent = on ? "SOUND ON" : "SOUND OFF";
+    soundLabel.textContent = on ? "SOUND: ON" : "SOUND: OFF";
     pPlay.checked = on;
     const tg = document.getElementById("pToggle");
     if (tg) { tg.innerHTML = on ? ICON_PAUSE : ICON_PLAY; tg.setAttribute("aria-label", on ? "Pause" : "Play"); }
     pPlay.setAttribute("aria-label", on ? "Pause" : "Play");
     document.body.classList.toggle("sound-on", on);
   }
-  let wantSound = true;
-  soundBtn.addEventListener("click", () => {
-    if (!started) { wantSound = !wantSound; if (wantSound) setSound(true); else reflectIntent(); return; }
-    wantSound = !soundOn; setSound(!soundOn);
-  });
-  function reflectIntent() {
-    soundBtn.setAttribute("aria-pressed", String(wantSound));
-    soundLabel.textContent = wantSound ? "SOUND ON" : "SOUND OFF";
-    pPlay.checked = wantSound;
+  /* sound is off until the visitor asks for it: the top-bar button, the car player, or the prompt inside Rave Mode */
+  let wantSound = false;
+  soundBtn.addEventListener("click", () => { enableSound(!soundOn); });
+  soundBtn.setAttribute("aria-pressed", "false");
+  soundLabel.textContent = "SOUND: OFF";
+  pPlay.checked = false;
+  /* turning sound on keeps whatever the cabin already cued (album + position), so the music matches the scene */
+  async function enableSound(on) {
+    wantSound = on;
+    if (!on) { setSound(false); return; }
+    const cuedIdx = curIndex, cuedAt = audio.currentTime || 0;
+    if (!started && cuedIdx >= 0) pos_i = Math.max(0, order.indexOf(cuedIdx));
+    await setSound(true);
+    if (cuedIdx >= 0 && curIndex === cuedIdx && cuedAt > 0.5) {
+      const seek = () => { try { audio.currentTime = cuedAt; } catch (e) { /* not seekable yet */ } };
+      if (audio.readyState >= 1) seek(); else audio.addEventListener("loadedmetadata", seek, { once: true });
+    }
   }
-  reflectIntent();
-  const firstGesture = (ev) => {
-    if (soundBtn.contains(ev.target) || pPlay === ev.target || ev.target.id === "car") return;
-    if (wantSound && !started) setSound(true);
-  };
-  for (const t of ["pointerdown", "keydown", "touchend"]) window.addEventListener(t, firstGesture, { capture: true, passive: true });
+  const raveSoundBtn = document.getElementById("raveSound");
+  if (raveSoundBtn) raveSoundBtn.addEventListener("click", () => enableSound(true));
   /* hooks for the in-car display */
-  window.__rave.toggle = () => { wantSound = !soundOn; setSound(!soundOn); };
-  window.__rave.wake = () => { if (wantSound && !started) setSound(true); };
+  window.__rave.toggle = () => { enableSound(!soundOn); };
+  window.__rave.wake = () => {};
   window.__rave.prev = prevTrack;
   const pToggle = document.getElementById("pToggle"), pPrev = document.getElementById("pPrev");
   pToggle.addEventListener("click", () => window.__rave.toggle());
