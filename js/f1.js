@@ -9,9 +9,9 @@
   const $ = (id) => document.getElementById(id);
   const STOPS = JSON.parse($("f1Stops").textContent);
   const MODELS = JSON.parse($("f1Models").textContent);
-  const factsEl = $("f1Facts");
   const lines = [...sec.querySelectorAll(".f1-line")];
   const svg = $("f1Chart"), num = $("f1Num"), raceEl = $("f1Race"), avgEl = $("f1Avg");
+  const WIN = 12;
   const LAST = 3, SAMPLES = 140, SLOTS = 20, DRAW_MS = 1500, MARK_MS = 1400;
   const PAD = { l: 34, r: 44, t: 8, b: 24 };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -25,7 +25,7 @@
   let charts = null, W = 0, H = 0;
   let visible = false, raf = 0, lineOn = -1, ended = null;
   let drawStart = -1, landed = -1, landedAt = 0;
-  let paths = [], labels = [], marksG = null, scG = null, hl = null, hot = -1, marks = [], clipRect = null, axis = {};
+  let paths = [], labels = [], marksG = null, scG = null, winG = null, headG = null, headTxt = null, hl = null, hot = -1, marks = [], clipRect = null, axis = {};
 
   /* ---------- data: each race becomes 20 sampled position lines, slot 0 = winner ---------- */
   function prepare(race) {
@@ -48,10 +48,20 @@
     });
     while (slots.length < SLOTS) slots.push({ code: "", s: new Float32Array(SAMPLES + 1).fill(SLOTS - 1), end: 0, finished: false });
     const passes = [];
-    race.laps.forEach((lap, j) => lap.x.forEach(([g]) => {
-      passes.push({ u: (j - 0.5) / (nLaps - 1), r: (pos[g][j - 1] + pos[g][j]) / 2 });
-    }));
-    passes.sort((a, b) => a.u - b.u);
+    const lapMark = new Array(nLaps).fill(0);
+    race.laps.forEach((lap, j) => {
+      lapMark[j] = passes.length;
+      lap.x.forEach(([g]) => passes.push({ u: (j - 0.5) / (nLaps - 1), r: (pos[g][j - 1] + pos[g][j]) / 2 }));
+    });
+    /* the busiest WIN-lap stretch after the opening laps (ties: nearer mid-race) is what the model replays */
+    const per = race.laps.map((l) => l.x.length);
+    let win = [1, Math.min(nLaps - 1, WIN)], best = -1;
+    for (let a0 = 5; a0 + WIN <= nLaps; a0 += 1) {
+      let sum = 0;
+      for (let k = 0; k < WIN; k += 1) sum += per[a0 + k];
+      const score = sum * 1000 - Math.abs(a0 + WIN / 2 - nLaps / 2);
+      if (score > best) { best = score; win = [a0, a0 + WIN - 1]; }
+    }
     /* neutralised laps (SC, VSC, red flag) as spans; lap j covers the stretch from index j-1 to j */
     const sc = [];
     race.laps.forEach((lap, j) => {
@@ -59,7 +69,7 @@
       const u0 = (j - 1) / (nLaps - 1), u1 = j / (nLaps - 1), last = sc[sc.length - 1];
       if (last && Math.abs(last[1] - u0) < 1e-9) last[1] = u1; else sc.push([u0, u1]);
     });
-    return { race, slots, passes, sc, laps: race.laps[nLaps - 1].n };
+    return { race, slots, passes, sc, lapMark, win, laps: race.laps[nLaps - 1].n };
   }
 
   /* ---------- geometry ---------- */
@@ -84,6 +94,7 @@
     el("text", { class: "f1-ax", x: PAD.l, y: H - 6 }, grid).textContent = "LAP 1";
     axis.end = el("text", { class: "f1-ax", x: W - PAD.r, y: H - 6, "text-anchor": "end" }, grid);
 
+    winG = el("g", { class: "f1-win" }, svg);
     scG = el("g", { class: "f1-sc" }, svg);
     const g = el("g", { "clip-path": "url(#f1Clip)" }, svg);
     /* hovering never reorders the lines (moving the hovered element swallows its pointerleave); an orange copy is drawn on top instead */
@@ -99,6 +110,21 @@
     marksG = el("g", { class: "f1-marks" }, svg);
     const lg = el("g", { class: "f1-codes" }, svg);
     labels = Array.from({ length: SLOTS }, () => el("text", { class: "f1-code", x: W - PAD.r + 6 }, lg));
+    headG = el("g", { class: "f1-head" }, svg);
+    el("line", { y1: PAD.t - 6, y2: H - PAD.b + 4 }, headG);
+    headTxt = el("text", { y: PAD.t - 9, "text-anchor": "middle" }, headG);
+    /* drag anywhere on the chart to move the playhead; the model replays from that lap */
+    const toLap = (ev) => {
+      const r = svg.getBoundingClientRect(), u = ((ev.clientX - r.left) * (W / r.width) - PAD.l) / (W - PAD.l - PAD.r);
+      return Math.round(Math.max(0, Math.min(1, u)) * (charts[landed].race.laps.length - 1) + 0.5);
+    };
+    let dragging = false;
+    svg.onpointerdown = (ev) => {
+      if (landed < 0 || landed !== modelI || reduceMotion) return;
+      dragging = true; svg.setPointerCapture(ev.pointerId); playFrom(toLap(ev), performance.now()); runCars();
+    };
+    svg.onpointermove = (ev) => { if (dragging) { playFrom(toLap(ev), performance.now()); runCars(); } };
+    svg.onpointerup = svg.onpointercancel = () => { dragging = false; };
   }
 
   function setHot(i) {
@@ -116,6 +142,7 @@
   const BASE = 3.5, RISE_MS = 1500, VB_W = 252, VB_H = 150;
   const cv = $("f1Model"), cx = cv.getContext("2d");
   const cvCars = $("f1Cars"), cc = cvCars.getContext("2d");
+  const fit = { s: 1, x: 0, y: 0 };
   let modelI = -1, riseFrom = 0, rise = 0, snapFor = -1, dpr = 1, ink = "#111", paper = "#fff", accent = "#f40", mid = "#888";
   const order = MODELS.map((m) => {
     const n = m.pts.length;
@@ -124,6 +151,14 @@
       const db = m.pts[b][1] + m.pts[b][3] + m.pts[(b + 1) % n][1] + m.pts[(b + 1) % n][3];
       return da - db;
     });
+  });
+  const bounds = MODELS.map((m) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of m.pts) {
+      x0 = Math.min(x0, q[0], q[2]); x1 = Math.max(x1, q[0] + 4, q[2] + 4);
+      y0 = Math.min(y0, q[1] - q[4], q[3] - q[4]); y1 = Math.max(y1, q[1] + BASE + 7, q[3] + BASE + 7);
+    }
+    return [x0, y0, x1, y1];
   });
   /* zone membership per segment: ±ZONE_W points around each braking-zone centre */
   const ZONE_W = 7;
@@ -137,6 +172,13 @@
     dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
     if (cv.width !== w || cv.height !== h) { cv.width = cvCars.width = w; cv.height = cvCars.height = h; snapFor = -1; }
+    /* the model keeps its proportions and is centred in whatever box the layout gives it */
+    /* each track is fitted to its own outline (walls, full lift and shadow included), centred below a strip
+       reserved for the lap/speed readout, so narrow layouts like Monaco fill the space as well as wide ones */
+    const top = 20 * dpr, pad = 6 * dpr, bb = bounds[Math.max(0, modelI)];
+    fit.s = Math.min((w - 2 * pad) / (bb[2] - bb[0]), (h - top - pad) / (bb[3] - bb[1]));
+    fit.x = (w - (bb[2] - bb[0]) * fit.s) / 2 - bb[0] * fit.s;
+    fit.y = top + (h - top - pad - (bb[3] - bb[1]) * fit.s) / 2 - bb[1] * fit.s;
     const cs = getComputedStyle(sec);
     ink = cs.getPropertyValue("--ink").trim() || ink; paper = cs.getPropertyValue("--paper").trim() || paper;
     accent = cs.getPropertyValue("--accent").trim() || accent;
@@ -149,7 +191,7 @@
     const draft = r > 0 && r < 1, step = draft ? 2 : 1;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, cv.width, cv.height);
-    g.setTransform(cv.width / VB_W, 0, 0, cv.height / VB_H, 0, 0);
+    g.setTransform(fit.s, 0, 0, fit.s, fit.x, fit.y);
     g.lineJoin = "round";
     g.globalAlpha = 0.07; g.fillStyle = ink; g.beginPath();
     for (let j = 0; j < n; j += 1) {
@@ -170,22 +212,17 @@
     }
   }
 
-  /* ---------- cars: simulated telemetry, real pass rate ----------
+  /* ---------- cars: the busiest stretch of the real race, replayed on the model ----------
      MODELS[i].t / .v are a lap simulation on the real geometry and gradients (cornering grip with downforce,
-     power-limited acceleration, braking): cumulative lap time and km/h per point. Cars follow it at PLAY× real time,
-     each at its own time offset behind the leader, so the train compresses under braking and stretches on straights.
-     Passes: each time a car reaches a braking zone close behind another, it passes with probability set so the
-     expected passes per lap equal that stop's real race (on-track passes ÷ green laps, from the chart's data). A pass
-     swaps the two cars' offsets over PASS_S sim-seconds centred on the zone, with the passer pulled out alongside. */
-  const PLAY = 8, SLOTS_S = [0, 0.7, 1.5, 2.1, 3.0, 3.8], PASS_S = 2.2;
-  const NC = SLOTS_S.length;
-  let carT0 = 0, carRaf = 0, lastTau = 0, off = [], passes = [], flashTo = [];
-  const rate = () => {
-    const r = charts && charts[modelI] && charts[modelI].race;
-    if (!r) return 0;
-    const green = r.laps.filter((l, j) => j && !l.s && !r.laps[j - 1].s).length;
-    return green ? r.passes / green : 0;
-  };
+     power-limited acceleration, braking): cumulative lap time and km/h per point. Each race lap plays as one lap of
+     the model in LAP_VIS seconds, starting at the stretch of the race with the most passes (charts[i].win), with a
+     playhead on the chart showing where we are. Every real pass of a lap (its orange dot in the chart) is replayed
+     there: the follower of a pair in the pack takes the car ahead in one of the main braking zones, labelled with the
+     two real drivers, and the dot on the chart pulses. The pack is six generic cars at fixed time gaps, so it
+     compresses under braking and stretches on the straights; the playhead can be dragged to replay any lap. */
+  const LAP_VIS = 4.5, SLOTS_S = [0, 0.7, 1.5, 2.1, 3.0, 3.8], NC = SLOTS_S.length, FLASH_MS = 1500;
+  let carT0 = 0, carRaf = 0, lastTau = 0, play = 8, passS = 3, playJ0 = 1, lastJ = -1, wrapAt = 0;
+  let off = [], passes = [], pending = [], flash = [];
   function carPos(m, tau, lift) {
     const t = m.t, n = t.length;
     tau = ((tau % m.lap) + m.lap) % m.lap;
@@ -195,33 +232,42 @@
     const a = m.pts[lo], b = m.pts[j];
     const L = (u, v) => u + (v - u) * f;
     const lx = L(a[0], b[0]), ly = L(a[1], b[1]), rx = L(a[2], b[2]), ry = L(a[3], b[3]), h = L(a[4], b[4]) * rise;
-    const s = lift;                                   /* −1…1 across the road: 0 = centre */
-    return [(lx + rx) / 2 + (lx - rx) / 2 * s, (ly + ry) / 2 + (ly - ry) / 2 * s - h, L(m.v[lo], m.v[j])];
+    return [(lx + rx) / 2 + (lx - rx) / 2 * lift, (ly + ry) / 2 + (ly - ry) / 2 * lift - h, L(m.v[lo], m.v[j])];
   }
-  function resetCars() { off = SLOTS_S.slice(); passes = []; flashTo = new Array(NC).fill(0); lastTau = 0; }
-  function stepPasses(m, tau, now) {
-    const pz = Math.min(0.9, rate() / ((NC - 1) * Math.max(1, m.zones.length)));
-    /* start passes: a follower whose time crosses (zone − PASS_S/2) this frame, right behind someone */
-    for (const z of m.zones) {
-      const tz = m.t[z] - PASS_S / 2;
-      for (let c = 0; c < NC; c += 1) {
-        if (passes.some((p) => p.a === c || p.b === c)) continue;
-        const prevT = lastTau - off[c], curT = tau - off[c];
-        const k0 = Math.floor((prevT - tz) / m.lap), k1 = Math.floor((curT - tz) / m.lap);
-        if (k1 === k0) continue;                       /* didn't cross the start point this frame */
-        let ahead = -1, best = Infinity;
-        for (let d = 0; d < NC; d += 1) { const gap = off[c] - off[d]; if (d !== c && gap > 0 && gap < best) { best = gap; ahead = d; } }
-        if (ahead < 0 || best > 1.2 || passes.some((p) => p.a === ahead || p.b === ahead)) continue;
-        if (Math.random() < pz) passes.push({ a: ahead, b: c, from: tau, oa: off[ahead], ob: off[c] });
-      }
-    }
-    /* advance passes: smoothstep swap of the two offsets */
+  /* start (or restart) playback at race lap index j */
+  function playFrom(j, now) {
+    const c = charts && charts[modelI];
+    if (!c) return;
+    const nL = c.race.laps.length;
+    playJ0 = Math.max(1, Math.min(nL - 1, j));
+    wrapAt = playJ0 <= c.win[1] ? c.win[1] : nL - 1;     /* inside the stretch: loop it; dragged past it: run to the flag */
+    carT0 = now; lastTau = 0; lastJ = -1;
+    off = SLOTS_S.slice(); passes = []; pending = []; flash = new Array(NC).fill(null);
+  }
+  function lapNow(m, tau) { return playJ0 + Math.floor(tau / m.lap); }
+  function queueLap(c, m, j) {
+    const xs = c.race.laps[j].x, Z = Math.max(1, m.zones.length);
+    xs.forEach(([g, l], k) => pending.push({ zone: m.zones[k % Z], pair: Math.floor(k / Z) % (NC - 1),
+      who: `${c.race.drivers[g]} ▸ ${c.race.drivers[l]}`, mark: c.lapMark[j] + k, born: j }));
+  }
+  function stepPasses(c, m, tau, now) {
+    const byOff = [...Array(NC).keys()].sort((a, b) => off[a] - off[b]);
+    pending = pending.filter((ev) => {
+      if (lapNow(m, tau) - ev.born > 1) return false;                         /* missed its window: drop it */
+      const ahead = byOff[ev.pair], c2 = byOff[ev.pair + 1];
+      if (passes.some((p) => p.a === ahead || p.b === ahead || p.a === c2 || p.b === c2)) return true;
+      const tz = m.t[ev.zone] - passS / 2;
+      const k0 = Math.floor((lastTau - off[c2] - tz) / m.lap), k1 = Math.floor((tau - off[c2] - tz) / m.lap);
+      if (k0 === k1) return true;                                                /* hasn't reached this zone yet */
+      passes.push({ a: ahead, b: c2, from: tau, oa: off[ahead], ob: off[c2], who: ev.who, mark: ev.mark });
+      return false;
+    });
     passes = passes.filter((p) => {
-      const u = Math.min(1, (tau - p.from) / PASS_S), e = u * u * (3 - 2 * u);
+      const u = Math.min(1, (tau - p.from) / passS), e = u * u * (3 - 2 * u);
       off[p.a] = p.oa + (p.ob - p.oa) * e;
       off[p.b] = p.ob + (p.oa - p.ob) * e;
       p.side = Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.9;
-      if (u > 0.45 && !p.flashed) { p.flashed = true; flashTo[p.b] = now + 1100; }
+      if (u > 0.5 && !p.flashed) { p.flashed = true; flash[p.b] = { until: now + FLASH_MS, who: p.who }; pulseMark(p.mark); }
       return u < 1;
     });
   }
@@ -229,32 +275,55 @@
     const m = MODELS[modelI];
     if (!m) return;
     const key = rise === 0 ? modelI : rise >= 1 ? modelI + 0.5 : -1;   /* flat, risen, or mid-rise (always repaint) */
-    if (key < 0 || snapFor !== key) {
-      paintModel(cx, modelI, rise);
-      snapFor = key;
-    }
+    if (key < 0 || snapFor !== key) { paintModel(cx, modelI, rise); snapFor = key; }
     cc.setTransform(1, 0, 0, 1, 0, 0);
     cc.clearRect(0, 0, cvCars.width, cvCars.height);
-    const tau = reduceMotion ? 30 : ((now - carT0) / 1000) * PLAY;
-    if (!reduceMotion) stepPasses(m, tau, now);
+    const c = charts && charts[modelI], live = c && landed === modelI && !reduceMotion;
+    let tau = live ? ((now - carT0) / 1000) * play : 0;
+    let j = lapNow(m, tau);
+    if (live && j > wrapAt) { playFrom(c.win[0], now); tau = 0; j = playJ0; }
+    if (live) {
+      if (j !== lastJ) { for (let q = Math.max(playJ0, lastJ + 1); q <= j; q += 1) queueLap(c, m, q); lastJ = j; }
+      stepPasses(c, m, tau, now);
+      setPlayhead(c, j - 1 + (tau % m.lap) / m.lap);
+    }
     lastTau = tau;
-    cc.setTransform(cv.width / VB_W, 0, 0, cv.height / VB_H, 0, 0);
+    cc.setTransform(fit.s, 0, 0, fit.s, fit.x, fit.y);
     const lead = off.indexOf(Math.min(...off));
     const drawn = [...Array(NC).keys()].sort((a, b) => off[b] - off[a]);
     let leadV = 0;
-    for (const c of drawn) {
-      const ps = passes.find((p) => p.b === c);
-      const [x, y, v] = carPos(m, tau - off[c], ps ? ps.side : 0);
-      if (c === lead) leadV = v;
-      const hot = flashTo[c] > now;
-      cc.beginPath(); cc.arc(x, y, c === lead ? 2.6 : 2.1, 0, Math.PI * 2);
-      cc.fillStyle = hot ? accent : ink; cc.fill();
+    const tags = [];
+    for (const k of drawn) {
+      const ps = passes.find((p) => p.b === k);
+      const [x, y, v] = carPos(m, tau - off[k], ps ? ps.side : 0);
+      if (k === lead) leadV = v;
+      const f = flash[k] && flash[k].until > now ? flash[k] : null;
+      cc.beginPath(); cc.arc(x, y, k === lead ? 2.6 : 2.1, 0, Math.PI * 2);
+      cc.fillStyle = f ? accent : ink; cc.fill();
       cc.lineWidth = 0.9; cc.strokeStyle = paper; cc.stroke();
-      if (hot) { cc.beginPath(); cc.arc(x, y, 2.6 + (1 - (flashTo[c] - now) / 1100) * 5, 0, Math.PI * 2); cc.strokeStyle = accent; cc.lineWidth = 0.7; cc.globalAlpha = (flashTo[c] - now) / 1100; cc.stroke(); cc.globalAlpha = 1; }
+      if (f) {
+        const left = (f.until - now) / FLASH_MS;
+        cc.beginPath(); cc.arc(x, y, 2.6 + (1 - left) * 6, 0, Math.PI * 2);
+        cc.strokeStyle = accent; cc.lineWidth = 0.7; cc.globalAlpha = left; cc.stroke(); cc.globalAlpha = 1;
+        tags.push([x, y, f.who, left]);
+      }
     }
+    /* labels in screen pixels so text stays crisp and readable at any model size */
     cc.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cc.font = `600 ${Math.max(9, Math.round(cv.height / dpr * 0.075))}px "IBM Plex Mono", monospace`;
-    cc.fillStyle = ink; cc.globalAlpha = 0.7; cc.fillText(`${Math.round(leadV)} km/h`, 4, 12); cc.globalAlpha = 1;
+    const fs = Math.max(10, Math.min(13, Math.round(cv.height / dpr * 0.06)));
+    cc.font = `600 ${fs}px "IBM Plex Mono", monospace`;
+    for (const [x, y, who, left] of tags) {
+      const sx = (x * fit.s + fit.x) / dpr, sy = Math.max(20 + fs + 2, (y * fit.s + fit.y) / dpr - 10);   /* never over the readout */
+      const w = cc.measureText(who).width;
+      cc.globalAlpha = Math.min(1, left * 2.5);
+      const lx = Math.max(2, Math.min(cv.width / dpr - w - 6, sx - w / 2));   /* and never off either side */
+      cc.fillStyle = paper; cc.fillRect(lx - 4, sy - fs, w + 8, fs + 5);
+      cc.fillStyle = accent; cc.fillText(who, lx, sy);
+      cc.globalAlpha = 1;
+    }
+    cc.fillStyle = ink; cc.globalAlpha = 0.75;
+    const lapTxt = live ? `LAP ${c.race.laps[Math.min(j, c.race.laps.length - 1)].n} · ` : "";
+    cc.fillText(`${lapTxt}${Math.round(leadV)} km/h`, 4, fs + 2); cc.globalAlpha = 1;
   }
   function carLoop(now) {
     carRaf = 0;
@@ -267,18 +336,20 @@
   function showModel(i) {
     if (i === modelI) return;
     modelI = i;
-    factsEl.textContent = MODELS[i].facts;
+    const m = MODELS[i];
+    play = m.lap / LAP_VIS;
+    passS = Math.max(2.2, Math.min(10, 0.7 * play));
     sizeCanvas();
-    resetCars();
-    carT0 = performance.now();
+    off = SLOTS_S.slice(); passes = []; pending = []; flash = new Array(NC).fill(null);
     snapFor = -1;
     rise = reduceMotion ? 1 : 0;   /* shown flat while the chart morphs; settle() raises it once the stop lands */
     riseFrom = 0;
     runCars();
   }
   function raiseModel(i) {
-    if (i !== modelI || riseFrom || reduceMotion) return;
-    riseFrom = performance.now();
+    if (i !== modelI || reduceMotion) return;
+    if (!riseFrom) riseFrom = performance.now();
+    playFrom(charts[i].win[0], performance.now());
     runCars();
   }
   new ResizeObserver(() => { if (modelI >= 0) { sizeCanvas(); snapFor = -1; runCars(); } }).observe(cv);
@@ -290,6 +361,17 @@
     scG.replaceChildren();
     for (const [u0, u1] of c.sc) el("rect", { x: X(u0), y: PAD.t - 4, width: Math.max(1, X(u1) - X(u0)), height: H - PAD.t - PAD.b + 8 }, scG);
     marks = c.passes.map((p) => ({ u: p.u, e: el("circle", { class: "f1-pass", cx: X(p.u), cy: Y(p.r), r: 4 }, marksG) }));
+    winG.replaceChildren();
+    const n1 = c.race.laps.length - 1, wx0 = X((c.win[0] - 1) / n1), wx1 = X(c.win[1] / n1);
+    el("rect", { x: wx0, y: PAD.t - 4, width: wx1 - wx0, height: H - PAD.t - PAD.b + 8 }, winG);
+    /* the label shortens to fit before the "LAP n" axis label at the right end */
+    const span = `L${c.race.laps[c.win[0]].n}–${c.race.laps[c.win[1]].n}`;
+    const wl = el("text", { x: wx0 + 4, y: H - PAD.b + 16 }, winG);
+    const room = W - PAD.r - 52 - (wx0 + 4);
+    for (const t of [`BUSIEST STRETCH · ${span} · DRAG TO REPLAY ANY LAP`, `BUSIEST STRETCH · ${span}`, span]) {
+      wl.textContent = t;
+      if (wl.getComputedTextLength() <= room) break;
+    }
     const roomy = Y(1) - Y(0) >= 9.5;   /* below ~10px per row the driver codes would print over each other */
     c.slots.forEach((s, k) => {
       labels[k].textContent = s.finished && roomy ? s.code : "";
@@ -297,6 +379,16 @@
     });
     caption(i);
     raiseModel(i);
+  }
+  function setPlayhead(c, lapF) {
+    const n1 = c.race.laps.length - 1, x = X(Math.max(0, Math.min(1, lapF / n1)));
+    headG.setAttribute("transform", `translate(${x.toFixed(1)} 0)`);
+    headTxt.textContent = `L${c.race.laps[Math.max(1, Math.min(n1, Math.floor(lapF) + 1))].n}`;
+  }
+  function pulseMark(idx) {
+    const mk = marks[idx];
+    if (!mk) return;
+    mk.e.classList.remove("play"); void mk.e.getBBox(); mk.e.classList.add("play");
   }
   let captioned = -1;
   function caption(i) {
