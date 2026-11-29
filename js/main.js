@@ -271,13 +271,15 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   const easeIO = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
   const detents = [];
   function makeDetent(el, opts) {
-    const d = { el, ...opts, idx: 0, from: 0, to: 0, t0: 0, x: 0, init: false };
+    /* prop: the custom property the detent writes (default --x). A sheet whose own CSS never reads it can use a
+       registered, non-inheriting property (see @property --f1x) so each frame restyles one element, not the subtree. */
+    const d = { el, prop: "--x", ...opts, idx: 0, from: 0, to: 0, t0: 0, x: 0, init: false };
     detents.push(d);
     return d;
   }
   function setDetent(d, idx, now) {
     const to = d.value(idx);
-    if (!d.init) { d.idx = idx; d.x = d.from = d.to = to; d.init = true; d.el.style.setProperty("--x", to.toFixed(4)); return; }
+    if (!d.init) { d.idx = idx; d.x = d.from = d.to = to; d.init = true; d.el.style.setProperty(d.prop, to.toFixed(4)); return; }
     if (idx === d.idx && to === d.to) return;
     /* a user gesture moves one detent at a time, and the page is caught at that detent */
     if (userDriven() && Math.abs(idx - d.idx) > 1) idx = d.idx + Math.sign(idx - d.idx);
@@ -294,7 +296,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
       if (d.x === d.to) continue;
       const u = reduceMotion ? 1 : clamp((now - d.t0) / d.dur, 0, 1);
       d.x = u >= 1 ? d.to : d.from + (d.to - d.from) * easeIO(u);
-      d.el.style.setProperty("--x", d.x.toFixed(4));
+      d.el.style.setProperty(d.prop, d.x.toFixed(4));
       if (u < 1) moving = true;
     }
     if (moving) detentRaf = requestAnimationFrame(tickDetents);
@@ -329,11 +331,12 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   if (document.fonts) document.fonts.ready.then(measureStops);
   measureStops();
 
-  /* DWG 003: four reel stops (Monaco → Hungaroring → Spa → Las Vegas), then the ranking. js/f1.js draws the reels from --x */
+  /* DWG 003: four reel stops (Monaco → Hungaroring → Spa → Las Vegas), then the ranking. js/f1.js reads --f1x */
   const f1Sec = document.getElementById("f1");
   if (f1Sec) {
     const F1_TRIP = [0.14, 0.33, 0.52, 0.72], F1_BACK = 0.03;
     makeDetent(f1Sec, {
+      prop: "--f1x",
       dur: 1300, value: (i) => i,
       anchor: (i, fwd) => (fwd ? F1_TRIP[i - 1] + 0.005 : F1_TRIP[i] - F1_BACK - 0.005),
       pick: (p, cur) => {

@@ -1,4 +1,4 @@
-/* DWG 003: one real race per stop, drawn as a lap chart. main.js owns the detent and writes --x
+/* DWG 003: one real race per stop, drawn as a lap chart. main.js owns the detent and writes --f1x
    (0 Monaco, 1 Hungaroring, 2 Spa, 3 Las Vegas, 4 ranking). Between stops the lines morph from one race into the
    next, so Monaco's near-parallel parade twists into the Las Vegas braid. Once a stop settles, its on-track passes
    (V2 rule, from f1/laps.json) pop in left to right and the tally counts them up. */
@@ -9,10 +9,10 @@
   const $ = (id) => document.getElementById(id);
   const STOPS = JSON.parse($("f1Stops").textContent);
   const MODELS = JSON.parse($("f1Models").textContent);
-  const modelSvg = $("f1Model"), factsEl = $("f1Facts");
+  const factsEl = $("f1Facts");
   const lines = [...sec.querySelectorAll(".f1-line")];
   const svg = $("f1Chart"), num = $("f1Num"), raceEl = $("f1Race"), avgEl = $("f1Avg");
-  const LAST = 3, SAMPLES = 220, SLOTS = 20, DRAW_MS = 1500, MARK_MS = 1400;
+  const LAST = 3, SAMPLES = 140, SLOTS = 20, DRAW_MS = 1500, MARK_MS = 1400;
   const PAD = { l: 34, r: 44, t: 8, b: 24 };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const el = (tag, attrs, parent) => {
@@ -108,84 +108,180 @@
     if (i >= 0) { labels[i].classList.add("hot"); hl.setAttribute("d", paths[i].getAttribute("d")); }
   }
 
-  /* ---------- circuit model: real heights (×3), raised from flat when a stop lands ----------
-     Each point carries its left/right road edge at ground level (iso-projected) and its full lift. Segments are
-     painted back to front (by ground depth): two walls from the road edge down to the base slab, then the road. */
-  const BASE = 3.5, RISE_MS = 1500;
-  let modelI = -1, riseFrom = 0, riseRaf = 0;
-  function drawModel(m, r) {
-    const p = m.pts, n = p.length, segs = [];
+  /* ---------- circuit model on a canvas: real heights (×3), raised from flat when a stop lands ----------
+     Each point carries its left/right road edge at ground level (iso-projected, viewBox 252×150 units) and its full
+     lift. Segments are painted back to front by ground depth: two walls down to a base slab, then the road. Main
+     braking zones (from the lap sim) are drawn orange on the road. The model canvas is repainted only while it
+     rises; the cars live on a transparent canvas stacked on top, so steady state redraws six dots a frame. */
+  const BASE = 3.5, RISE_MS = 1500, VB_W = 252, VB_H = 150;
+  const cv = $("f1Model"), cx = cv.getContext("2d");
+  const cvCars = $("f1Cars"), cc = cvCars.getContext("2d");
+  let modelI = -1, riseFrom = 0, rise = 0, snapFor = -1, dpr = 1, ink = "#111", paper = "#fff", accent = "#f40", mid = "#888";
+  const order = MODELS.map((m) => {
+    const n = m.pts.length;
+    return [...Array(n).keys()].sort((a, b) => {
+      const da = m.pts[a][1] + m.pts[a][3] + m.pts[(a + 1) % n][1] + m.pts[(a + 1) % n][3];
+      const db = m.pts[b][1] + m.pts[b][3] + m.pts[(b + 1) % n][1] + m.pts[(b + 1) % n][3];
+      return da - db;
+    });
+  });
+  /* zone membership per segment: ±ZONE_W points around each braking-zone centre */
+  const ZONE_W = 7;
+  const zoneSeg = MODELS.map((m) => {
+    const n = m.pts.length, z = new Uint8Array(n);
+    m.zones.forEach((c) => { for (let k = -ZONE_W; k <= ZONE_W; k += 1) z[(c + k + n) % n] = 1; });
+    return z;
+  });
+  function sizeCanvas() {
+    const r = cv.getBoundingClientRect();
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = cvCars.width = w; cv.height = cvCars.height = h; snapFor = -1; }
+    const cs = getComputedStyle(sec);
+    ink = cs.getPropertyValue("--ink").trim() || ink; paper = cs.getPropertyValue("--paper").trim() || paper;
+    accent = cs.getPropertyValue("--accent").trim() || accent;
+    mid = `color-mix(in srgb, ${ink} 42%, ${paper})`;
+  }
+  /* while rising (0 < r < 1) every other segment is painted and seams aren't stroked: half the work, and the
+     difference doesn't show in motion; the final frame is painted at full detail */
+  function paintModel(g, i, r) {
+    const m = MODELS[i], p = m.pts, n = p.length, zs = zoneSeg[i];
+    const draft = r > 0 && r < 1, step = draft ? 2 : 1;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.setTransform(cv.width / VB_W, 0, 0, cv.height / VB_H, 0, 0);
+    g.lineJoin = "round";
+    g.globalAlpha = 0.07; g.fillStyle = ink; g.beginPath();
     for (let j = 0; j < n; j += 1) {
       const a = p[j], b = p[(j + 1) % n];
-      segs.push([(a[1] + a[3] + b[1] + b[3]) / 4, a, b]);
+      g.moveTo(a[0] + 4, a[1] + BASE + 7); g.lineTo(b[0] + 4, b[1] + BASE + 7); g.lineTo(b[2] + 4, b[3] + BASE + 7); g.lineTo(a[2] + 4, a[3] + BASE + 7);
     }
-    segs.sort((u, v) => u[0] - v[0]);
-    const f = (v) => v.toFixed(1);
-    let ground = "", body = "";
-    for (const [, a, b] of segs) {
-      const ha = a[4] * r, hb = b[4] * r;
-      ground += `M${f(a[0])} ${f(a[1] + BASE)}L${f(b[0])} ${f(b[1] + BASE)}L${f(b[2])} ${f(b[3] + BASE)}L${f(a[2])} ${f(a[3] + BASE)}Z`;
+    g.fill(); g.globalAlpha = 1;
+    g.lineWidth = 0.5;
+    for (const j of order[i]) {
+      if (draft && j % 2) continue;
+      const a = p[j], b = p[(j + step) % n], ha = a[4] * r, hb = b[4] * r;
+      g.fillStyle = g.strokeStyle = mid;
       for (const [x0, y0, x1, y1] of [[a[0], a[1], b[0], b[1]], [a[2], a[3], b[2], b[3]]]) {
-        body += `<path class="wall" d="M${f(x0)} ${f(y0 - ha)}L${f(x1)} ${f(y1 - hb)}L${f(x1)} ${f(y1 + BASE)}L${f(x0)} ${f(y0 + BASE)}Z"/>`;
+        g.beginPath(); g.moveTo(x0, y0 - ha); g.lineTo(x1, y1 - hb); g.lineTo(x1, y1 + BASE); g.lineTo(x0, y0 + BASE); g.closePath(); g.fill(); if (!draft) g.stroke();
       }
-      body += `<path class="top" d="M${f(a[0])} ${f(a[1] - ha)}L${f(b[0])} ${f(b[1] - hb)}L${f(b[2])} ${f(b[3] - hb)}L${f(a[2])} ${f(a[3] - ha)}Z"/>`;
+      g.fillStyle = g.strokeStyle = zs[j] ? accent : paper;
+      g.beginPath(); g.moveTo(a[0], a[1] - ha); g.lineTo(b[0], b[1] - hb); g.lineTo(b[2], b[3] - hb); g.lineTo(a[2], a[3] - ha); g.closePath(); g.fill(); if (!draft) g.stroke();
     }
-    mdlG.innerHTML = `<path class="gnd" d="${ground}" transform="translate(4 7)"/>${body}`;
-    rise = r;
   }
 
-  /* ---------- cars: simulated telemetry ----------
+  /* ---------- cars: simulated telemetry, real pass rate ----------
      MODELS[i].t / .v are a lap simulation on the real geometry and gradients (cornering grip with downforce,
-     power-limited acceleration, braking), cumulative lap time and km/h per point. Cars follow it at PLAY× real time
-     with fixed time gaps, so the train compresses under braking and stretches on straights like a real one. */
-  const PLAY = 8, GAPS = [0, 0.7, 1.5, 2.1, 3.0, 3.8];
-  let rise = 0, carT0 = 0, carRaf = 0;
-  const mdlG = el("g", {}, modelSvg), carG = el("g", { class: "cars" }, modelSvg);
-  const spdEl = el("text", { class: "spd", x: 4, y: 11 }, modelSvg);
-  const carDots = GAPS.map((_, k) => el("circle", { class: k ? "car" : "car lead", r: k ? 2.1 : 2.6 }, carG));
-  function carAt(m, tau) {
+     power-limited acceleration, braking): cumulative lap time and km/h per point. Cars follow it at PLAY× real time,
+     each at its own time offset behind the leader, so the train compresses under braking and stretches on straights.
+     Passes: each time a car reaches a braking zone close behind another, it passes with probability set so the
+     expected passes per lap equal that stop's real race (on-track passes ÷ green laps, from the chart's data). A pass
+     swaps the two cars' offsets over PASS_S sim-seconds centred on the zone, with the passer pulled out alongside. */
+  const PLAY = 8, SLOTS_S = [0, 0.7, 1.5, 2.1, 3.0, 3.8], PASS_S = 2.2;
+  const NC = SLOTS_S.length;
+  let carT0 = 0, carRaf = 0, lastTau = 0, off = [], passes = [], flashTo = [];
+  const rate = () => {
+    const r = charts && charts[modelI] && charts[modelI].race;
+    if (!r) return 0;
+    const green = r.laps.filter((l, j) => j && !l.s && !r.laps[j - 1].s).length;
+    return green ? r.passes / green : 0;
+  };
+  function carPos(m, tau, lift) {
     const t = m.t, n = t.length;
     tau = ((tau % m.lap) + m.lap) % m.lap;
     let lo = 0, hi = n - 1;
-    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (t[mid] <= tau) lo = mid; else hi = mid - 1; }
+    while (lo < hi) { const md = (lo + hi + 1) >> 1; if (t[md] <= tau) lo = md; else hi = md - 1; }
     const j = (lo + 1) % n, span = (j ? t[j] : m.lap) - t[lo], f = span > 0 ? (tau - t[lo]) / span : 0;
     const a = m.pts[lo], b = m.pts[j];
-    const cx = (a[0] + a[2] + (b[0] + b[2] - a[0] - a[2]) * f) / 2;
-    const cy = (a[1] + a[3] + (b[1] + b[3] - a[1] - a[3]) * f) / 2 - (a[4] + (b[4] - a[4]) * f) * rise;
-    return [cx, cy, m.v[lo] + (m.v[j] - m.v[lo]) * f];
+    const L = (u, v) => u + (v - u) * f;
+    const lx = L(a[0], b[0]), ly = L(a[1], b[1]), rx = L(a[2], b[2]), ry = L(a[3], b[3]), h = L(a[4], b[4]) * rise;
+    const s = lift;                                   /* −1…1 across the road: 0 = centre */
+    return [(lx + rx) / 2 + (lx - rx) / 2 * s, (ly + ry) / 2 + (ly - ry) / 2 * s - h, L(m.v[lo], m.v[j])];
   }
-  function drawCars(now) {
+  function resetCars() { off = SLOTS_S.slice(); passes = []; flashTo = new Array(NC).fill(0); lastTau = 0; }
+  function stepPasses(m, tau, now) {
+    const pz = Math.min(0.9, rate() / ((NC - 1) * Math.max(1, m.zones.length)));
+    /* start passes: a follower whose time crosses (zone − PASS_S/2) this frame, right behind someone */
+    for (const z of m.zones) {
+      const tz = m.t[z] - PASS_S / 2;
+      for (let c = 0; c < NC; c += 1) {
+        if (passes.some((p) => p.a === c || p.b === c)) continue;
+        const prevT = lastTau - off[c], curT = tau - off[c];
+        const k0 = Math.floor((prevT - tz) / m.lap), k1 = Math.floor((curT - tz) / m.lap);
+        if (k1 === k0) continue;                       /* didn't cross the start point this frame */
+        let ahead = -1, best = Infinity;
+        for (let d = 0; d < NC; d += 1) { const gap = off[c] - off[d]; if (d !== c && gap > 0 && gap < best) { best = gap; ahead = d; } }
+        if (ahead < 0 || best > 1.2 || passes.some((p) => p.a === ahead || p.b === ahead)) continue;
+        if (Math.random() < pz) passes.push({ a: ahead, b: c, from: tau, oa: off[ahead], ob: off[c] });
+      }
+    }
+    /* advance passes: smoothstep swap of the two offsets */
+    passes = passes.filter((p) => {
+      const u = Math.min(1, (tau - p.from) / PASS_S), e = u * u * (3 - 2 * u);
+      off[p.a] = p.oa + (p.ob - p.oa) * e;
+      off[p.b] = p.ob + (p.oa - p.ob) * e;
+      p.side = Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.9;
+      if (u > 0.45 && !p.flashed) { p.flashed = true; flashTo[p.b] = now + 1100; }
+      return u < 1;
+    });
+  }
+  function frameCars(now) {
     const m = MODELS[modelI];
     if (!m) return;
-    const tau = ((now - carT0) / 1000) * PLAY;
-    GAPS.forEach((g, k) => {
-      const [x, y, v] = carAt(m, tau - g);
-      carDots[k].setAttribute("cx", x.toFixed(1)); carDots[k].setAttribute("cy", y.toFixed(1));
-      if (!k) spdEl.textContent = `${Math.round(v)} km/h`;
-    });
+    const key = rise === 0 ? modelI : rise >= 1 ? modelI + 0.5 : -1;   /* flat, risen, or mid-rise (always repaint) */
+    if (key < 0 || snapFor !== key) {
+      paintModel(cx, modelI, rise);
+      snapFor = key;
+    }
+    cc.setTransform(1, 0, 0, 1, 0, 0);
+    cc.clearRect(0, 0, cvCars.width, cvCars.height);
+    const tau = reduceMotion ? 30 : ((now - carT0) / 1000) * PLAY;
+    if (!reduceMotion) stepPasses(m, tau, now);
+    lastTau = tau;
+    cc.setTransform(cv.width / VB_W, 0, 0, cv.height / VB_H, 0, 0);
+    const lead = off.indexOf(Math.min(...off));
+    const drawn = [...Array(NC).keys()].sort((a, b) => off[b] - off[a]);
+    let leadV = 0;
+    for (const c of drawn) {
+      const ps = passes.find((p) => p.b === c);
+      const [x, y, v] = carPos(m, tau - off[c], ps ? ps.side : 0);
+      if (c === lead) leadV = v;
+      const hot = flashTo[c] > now;
+      cc.beginPath(); cc.arc(x, y, c === lead ? 2.6 : 2.1, 0, Math.PI * 2);
+      cc.fillStyle = hot ? accent : ink; cc.fill();
+      cc.lineWidth = 0.9; cc.strokeStyle = paper; cc.stroke();
+      if (hot) { cc.beginPath(); cc.arc(x, y, 2.6 + (1 - (flashTo[c] - now) / 1100) * 5, 0, Math.PI * 2); cc.strokeStyle = accent; cc.lineWidth = 0.7; cc.globalAlpha = (flashTo[c] - now) / 1100; cc.stroke(); cc.globalAlpha = 1; }
+    }
+    cc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cc.font = `600 ${Math.max(9, Math.round(cv.height / dpr * 0.075))}px "IBM Plex Mono", monospace`;
+    cc.fillStyle = ink; cc.globalAlpha = 0.7; cc.fillText(`${Math.round(leadV)} km/h`, 4, 12); cc.globalAlpha = 1;
   }
   function carLoop(now) {
     carRaf = 0;
-    drawCars(now);
+    if (riseFrom && !reduceMotion) rise = Math.min(1, 1 - Math.pow(1 - Math.min(1, (now - riseFrom) / RISE_MS), 3));
+    else if (!reduceMotion) rise = 0;
+    frameCars(now);
     if (visible && !ended && !reduceMotion) carRaf = requestAnimationFrame(carLoop);
   }
-  const runCars = () => { if (!carRaf && !reduceMotion) carRaf = requestAnimationFrame(carLoop); };
+  const runCars = () => { if (!carRaf) carRaf = requestAnimationFrame(carLoop); };
   function showModel(i) {
     if (i === modelI) return;
     modelI = i;
     factsEl.textContent = MODELS[i].facts;
+    sizeCanvas();
+    resetCars();
     carT0 = performance.now();
-    if (reduceMotion) { rise = 1; drawCars(carT0 + 4000); } else runCars();
-    cancelAnimationFrame(riseRaf);
-    if (reduceMotion) { drawModel(MODELS[i], 1); return; }
-    riseFrom = performance.now();
-    const step = (now) => {
-      const t = Math.min(1, (now - riseFrom) / RISE_MS);
-      drawModel(MODELS[modelI], 1 - Math.pow(1 - t, 3));
-      if (t < 1) riseRaf = requestAnimationFrame(step);
-    };
-    riseRaf = requestAnimationFrame(step);
+    snapFor = -1;
+    rise = reduceMotion ? 1 : 0;   /* shown flat while the chart morphs; settle() raises it once the stop lands */
+    riseFrom = 0;
+    runCars();
   }
+  function raiseModel(i) {
+    if (i !== modelI || riseFrom || reduceMotion) return;
+    riseFrom = performance.now();
+    runCars();
+  }
+  new ResizeObserver(() => { if (modelI >= 0) { sizeCanvas(); snapFor = -1; runCars(); } }).observe(cv);
 
   /* marks, labels and the tally belong to one settled race */
   function settle(i) {
@@ -200,6 +296,7 @@
       labels[k].setAttribute("y", Y(s.s[SAMPLES]) + 3.5);
     });
     caption(i);
+    raiseModel(i);
   }
   let captioned = -1;
   function caption(i) {
@@ -227,7 +324,7 @@
   /* ---------- loop ---------- */
   function frame(now) {
     raf = 0;
-    const raw = parseFloat(sec.style.getPropertyValue("--x")) || 0;
+    const raw = parseFloat(sec.style.getPropertyValue("--f1x")) || 0;
     const x = Math.min(raw, LAST);
     const a = Math.floor(x), b = Math.min(LAST, a + 1), m = x - a;
     const near = Math.round(x);

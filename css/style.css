@@ -1223,42 +1223,31 @@ html.hero-locked, html.hero-locked body { overflow: hidden; }
    header text (never behind the chart). The scenery is ink only: orange stays reserved for passes. ---------- */
 .f1-scene > :not(.f1-bgs) { position: relative; z-index: 1; }
 .f1-model { grid-area: trk; align-self: start; margin: 0; display: grid; justify-items: center; }
-.f1-model svg { height: clamp(78px, 23cqh, 186px); width: auto; aspect-ratio: 252 / 150; display: block; overflow: visible; }
+.f1-mcv { position: relative; }
+#f1Model { height: clamp(78px, 23cqh, 186px); width: auto; aspect-ratio: 252 / 150; display: block; }
+#f1Cars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .f1-model figcaption { margin-top: 4px; font: 10px/1.5 var(--mono); letter-spacing: .06em; color: var(--ink-2); text-align: center; white-space: pre-line; }
-#f1Model .gnd { fill: var(--ink); opacity: .07; }
-#f1Model .wall { fill: color-mix(in srgb, var(--ink) 42%, var(--paper)); stroke: color-mix(in srgb, var(--ink) 42%, var(--paper)); stroke-width: .5; stroke-linejoin: round; }
-#f1Model .top { fill: var(--paper); stroke: var(--paper); stroke-width: .6; stroke-linejoin: round; }
 /* the scenery fills the header band (every row but the chart's), behind the caption, model and tally, and stops at
    the chart's top rule so it never competes with the lap lines */
 .f1-bgs { grid-row: 1 / -2; grid-column: 1 / -1; position: relative; z-index: 0; min-height: 0; overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 30%); mask-image: linear-gradient(180deg, transparent, #000 30%); }
-.f1-bgs svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.f1-bgs img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 100%; will-change: opacity; }
 .f1-bg { opacity: 0; transition: opacity .7s; }
 .f1-bg.on { opacity: .13; }
-.f1-bg .o, .f1-bg .p, .f1-bg .win, .f1-bg .l, .f1-bg .w, .f1-bg .r, .f1-bg .fz, .f1-bg .n { stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
-.f1-bg .o, .f1-bg .p { fill: var(--paper); stroke: var(--ink); }
-.f1-bg .win { fill: var(--ink); stroke: none; }
-.f1-bg .l, .f1-bg .w, .f1-bg .r { fill: none; stroke: var(--ink); }
-.f1-bg .a { fill: var(--ink); stroke: var(--ink); stroke-width: 1; }
-.f1-bg .fz, .f1-bg .n { fill: none; stroke: var(--ink); stroke-width: 2; }
-.f1-bg .fzd, .f1-bg .st { fill: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .f1-bg { transition: none; } }
 /* phones: the model sits beside the caption so the tally keeps the full width; the facts line is dropped */
 @media (max-width: 600px) {
   .f1-scene { grid-template: "cap trk" auto "tally tally" auto "chart chart" minmax(0, 1fr) / minmax(0, 1fr) auto; }
-  .f1-model svg { height: 84px; }
+  #f1Model { height: 84px; }
   .f1-model figcaption { display: none; }
 }
-#f1Model .car { fill: var(--ink); stroke: var(--paper); stroke-width: .9; }
-#f1Model .car.lead { stroke-width: 1.1; }
-#f1Model .spd { font: 600 8px var(--mono); fill: var(--ink-2); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 /* the model's facts never widen its column past the model; on very short stages they're dropped */
 .f1-model { min-width: 0; }
 .f1-model figcaption { max-width: 34ch; }
 @container (max-height: 470px) { .f1-model figcaption { display: none; } }
 @media (max-width: 600px) {
   .f1-scene { grid-template: "cap" auto "trk" auto "tally" auto "chart" minmax(0, 1fr) / minmax(0, 1fr); row-gap: 8px; }
-  .f1-model svg { height: 92px; }
+  #f1Model { height: 92px; }
 }
 
 /* DWG 004: inside the album. The cover sits alone in the dark cabin; on the drop its colours
@@ -1283,3 +1272,13 @@ html.hero-locked, html.hero-locked body { overflow: hidden; }
 #raveCover.show { opacity: 1; scale: 1; }
 #raveCover.burst { opacity: 0; scale: 1.16; filter: blur(10px) saturate(1.6); transition: opacity 1.3s ease, scale 1.4s cubic-bezier(.2, .7, .2, 1), filter 1.2s ease; }
 #carCapW { top: auto; bottom: 9vh; }
+
+.f1-key-zone { display: inline-block; width: 12px; height: 4px; background: var(--accent); vertical-align: 2px; margin: 0 2px; }
+
+/* DWG 003 performance: the detent's --f1x is registered as non-inheriting, so a frame of a stop change restyles the
+   section alone; the end-state copy and ranking skip layout and paint until the end state is reached; the tally's
+   number keeps a fixed width so counting never reflows the header. */
+@property --f1x { syntax: "<number>"; inherits: false; initial-value: 0; }
+.f1-pin:not(.f1-end) .f1-copy, .f1-pin:not(.f1-end) .f1-rank { content-visibility: hidden; }
+.f1-tally > b { min-width: 2.1ch; text-align: right; }
+@media (max-width: 600px) { .f1-tally > b { text-align: left; } }
