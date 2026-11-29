@@ -130,7 +130,7 @@
     for (const [name, a, p, n] of rows) {
       const g = el("g", { class: "row" }, sl);
       el("line", { class: "ln" + (Math.abs(a - p) >= 12 ? " big" : ""), x1: xa + 6, y1: y(a), x2: xb - 6, y2: y(p) }, g);
-      el("text", { x: xa - 4, y: y(a) + 3.5, "text-anchor": "end" }, g).textContent = `${name}${n <= 3 ? " †" : ""} ${String(a).padStart(2, "0")}`;
+      el("text", { x: xa - 4, y: y(a) + 3.5, "text-anchor": "end" }, g).textContent = `${name}${n <= 3 ? ` (n=${n})` : ""} ${String(a).padStart(2, "0")}`;
       el("text", { x: xb + 4, y: y(p) + 3.5 }, g).textContent = `${String(p).padStart(2, "0")} ${name}`;
       el("rect", { x: 0, y: y(a) - 7, width: W, height: 0, fill: "transparent" }, g);
     }
