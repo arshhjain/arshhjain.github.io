@@ -1405,3 +1405,5 @@ body.sound-on .rave-sound { opacity: 0; pointer-events: none; }
   .rave-sound .rs-long { display: none; }
 }
 @media (max-width: 760px) { .stepper { bottom: 8px; } .step-btn { width: 40px; height: 34px; } }
+/* a single small record card takes the whole row instead of a third of it */
+.rec.wide { grid-column: 1 / -1; }
