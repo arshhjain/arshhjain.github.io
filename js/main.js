@@ -13,11 +13,11 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
 
   /* Shuffled in the Rave Mode section. cover is optional: its palette drives the LEDs. */
   const PLAYLIST = [
-    { src: "assets/audio/seven-nation-army.mp3", title: "Seven Nation Army", artist: "The White Stripes", cover: "assets/audio/seven-nation-army.jpg", drop: 6.0 },
-    { src: "assets/audio/father-stretch-my-hands.mp3", title: "Father Stretch My Hands Pt. 1", artist: "Kanye West", cover: "assets/audio/father-stretch-my-hands.jpg", drop: 6.0 },
-    { src: "assets/audio/flower-in-a-hurricane.mp3", title: "Flower In A Hurricane", artist: "Justice ft. Tame Impala, SZA, King Gizzard & the Lizard Wizard", cover: "assets/audio/flower-in-a-hurricane.jpg", drop: 6.0 },
-    { src: "assets/audio/stolen-dance.mp3", title: "Stolen Dance", artist: "Milky Chance", cover: "assets/audio/stolen-dance.jpg", drop: 6.0 },
-    { src: "assets/audio/willow.mp3", title: "willow", artist: "Taylor Swift", cover: "assets/audio/willow.jpg", drop: 6.0 }
+    { src: "assets/audio/seven-nation-army.mp3", title: "Seven Nation Army", artist: "The White Stripes", cover: "assets/audio/seven-nation-army.jpg", drop: 6.0, hue: 10, sat: 0.4 },
+    { src: "assets/audio/father-stretch-my-hands.mp3", title: "Father Stretch My Hands Pt. 1", artist: "Kanye West", cover: "assets/audio/father-stretch-my-hands.jpg", drop: 6.0, hue: 19, sat: 0.49 },
+    { src: "assets/audio/flower-in-a-hurricane.mp3", title: "Flower In A Hurricane", artist: "Justice ft. Tame Impala, SZA, King Gizzard & the Lizard Wizard", cover: "assets/audio/flower-in-a-hurricane.jpg", drop: 6.0, hue: 339, sat: 0.27 },
+    { src: "assets/audio/stolen-dance.mp3", title: "Stolen Dance", artist: "Milky Chance", cover: "assets/audio/stolen-dance.jpg", drop: 6.0, hue: 149, sat: 0.47 },
+    { src: "assets/audio/willow.mp3", title: "willow", artist: "Taylor Swift", cover: "assets/audio/willow.jpg", drop: 6.0, hue: 21, sat: 0.09 }
   ];
 
   const SKY = ["assets/media/sky-01.jpg", "assets/media/sky-02.jpg", "assets/media/sky-03.jpg"];
@@ -984,7 +984,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     /* the engine hears the raw signal; the visitor hears it through distance */
     src.connect(lpf).connect(gainNode).connect(ctx.destination);
     try {
-      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2611291527");
+      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2611301519");
       worklet = new AudioWorkletNode(ctx, "rave-engine", {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
         processorOptions: { cfg: { ...CFG, palette: engine.target } }

@@ -431,7 +431,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
      scroll speed. Below the untrip point the leg plays back. The page is held at the trip point while a leg plays
      (window.__detentLock), so a flick of the wheel can't scroll the cabin away mid-move. */
   const sCurve = (u) => u * u * u * (u * (u * 6 - 15) + 10);
-  const ENTRY_TRIP = 0.09, ENTRY_UNTRIP = 0.07, EXIT_TRIP = 0.84, EXIT_UNTRIP = 0.81;
+  const ENTRY_TRIP = 0.09, ENTRY_UNTRIP = 0.07, EXIT_TRIP = 0.79, EXIT_UNTRIP = 0.76;
   const ENTRY_S = 3.2, EXIT_S = 3.4, BACK_S = 2.0;
   let legIn = 0, legOut = 0, inOn = false, outOn = false, legsInit = false;
   function stepLegs(p, dt) {
@@ -445,7 +445,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     }
     /* a jump far past a leg (a nav link, a deep link) finishes it quickly instead of replaying it off-screen */
     const farIn = (inOn && p > 0.2) || (!inOn && p < 0.02);
-    const farOut = (outOn && p > 0.97) || (!outOn && p < 0.75);
+    const farOut = (outOn && p > 0.97) || (!outOn && p < 0.7);
     const step = (v, on, fwdS, far) => {
       const rate = (far ? 6 : 1) / (on ? fwdS : BACK_S);
       return on ? Math.min(1, v + dt * rate) : Math.max(0, v - dt * rate);
@@ -731,8 +731,24 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   }
 
   /* the three albums: cover detent, then drop detent (raw scroll progress) */
-  const ALBUMS = [0, 3, 2]; /* Seven Nation Army, Stolen Dance, Flower In A Hurricane */
-  const COVER_AT = [0.215, 0.42, 0.62], DROP_AT = [0.29, 0.49, 0.69];
+  /* two albums per pass, drawn at random from the pairs whose covers look nothing alike:
+     contrast = hue distance (0–1) + 1.5 × saturation difference, kept if ≥ 0.5 */
+  const ALBUMS = [0, 3];
+  const COVER_AT = [0.22, 0.48], DROP_AT = [0.32, 0.58];
+  let pairArmed = false;
+  function pickPair() {
+    const T = bus() && bus().tracks;
+    if (!T) return;
+    const pairs = [];
+    for (let a = 0; a < T.length; a++) for (let b = a + 1; b < T.length; b++) {
+      const dh = Math.abs(T[a].hue - T[b].hue), hd = Math.min(dh, 360 - dh) / 180;
+      if (hd + 1.5 * Math.abs(T[a].sat - T[b].sat) >= 0.5) pairs.push([a, b]);
+    }
+    const pr = pairs[(Math.random() * pairs.length) | 0];
+    if (!pr) return;
+    if (Math.random() < 0.5) pr.reverse();
+    ALBUMS[0] = pr[0]; ALBUMS[1] = pr[1];
+  }
   let stage = -1, dropped = false, phase = "none", filt = 0.3, capTimer = 0;
   window.__raveFilter = filt;
   function showCover(i, on) {
@@ -753,9 +769,12 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   function stepStage(now, p) {
     const R = bus();
     /* on the way in, the muffled music is already the first album, so the cover doesn't change the song */
+    /* a fresh pair every time you come in from above */
+    if (p <= 0.001) pairArmed = false;
+    if (!pairArmed && stage < 0 && p < COVER_AT[0] && R && R.tracks) { pairArmed = true; pickPair(); }
     if (stage < 0 && p < COVER_AT[0] && R && R.on && R.play && R.index !== ALBUMS[0]) { R.setLoop(true); R.play(ALBUMS[0], 0); }
     let k = -1;
-    for (let j = 0; j < 3; j++) if (latch("c" + j, p, COVER_AT[j])) k = j;
+    for (let j = 0; j < ALBUMS.length; j++) if (latch("c" + j, p, COVER_AT[j])) k = j;
     const d = k >= 0 && latch("d" + k, p, DROP_AT[k]);
     if (k === stage && d === dropped) return;
     const forwardDrop = k === stage && d && !dropped;
@@ -825,8 +844,9 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     section.classList.toggle("holding", hold > 0.02);
     /* entry captions, then the albums */
     /* "Built for my desk." while outside; "Made for a car." only once the camera has settled between the seats */
-    capA.classList.toggle("on", band("A", target, 0.004, 0.085) && legIn < 0.3);
-    capB.classList.toggle("on", legIn >= 0.98 && legOut === 0 && target < 0.208);
+    const secTop = section.getBoundingClientRect().top;
+    capA.classList.toggle("on", secTop < innerHeight * 0.3 && target < ENTRY_TRIP + 0.06 && legIn < 0.55 && !(inOn === false && legIn > 0.05));
+    capB.classList.toggle("on", legIn >= 0.98 && legOut === 0 && target < COVER_AT[0] - 0.008);
     stepStage(now, target);
     const inWorld = phase === "world";
     /* the cabin lights as the colour lands, and fades back to the dome light between albums */
