@@ -46,7 +46,11 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   window.__carActive = true;
   section.classList.add("has-car");
   const mobile = window.matchMedia("(max-width: 760px)").matches;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.6));
+  /* touch-first devices (phones, iPads) get the light build: fewer lights, lower render density, plain blending */
+  const lite = mobile || window.matchMedia("(pointer: coarse)").matches;
+  let dprCap = Math.min(window.devicePixelRatio || 1, lite ? 1.15 : 1.6);
+  renderer.setPixelRatio(dprCap);
+  document.getElementById("rave").classList.toggle("car-lite", lite);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
@@ -307,7 +311,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
       pole.position.set(x, 2.6, z); scene.add(pole);
       const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.7, 1.0), toneMapped: false }));
       head.position.set(x - side * 0.5, 5.6, z); scene.add(head);
-      const l = new THREE.PointLight(0xffb070, 14, 18, 1.6); l.position.copy(head.position); scene.add(l);
+      if (!lite) { const l = new THREE.PointLight(0xffb070, 14, 18, 1.6); l.position.copy(head.position); scene.add(l); }
     }
   }
 
@@ -356,6 +360,10 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     { light: new THREE.PointLight(0xffffff, 0, 0.9, 1.6), at: [0.17, 0.62, 0.0], idx: range(135, 163), k: 1.0 },
     { light: new THREE.PointLight(0xffffff, 0, 1.6, 1.5), at: [D * 0.0, 1.28, 0.4], idx: range(73, 107).concat(range(163, 197)), k: 0.7 }
   ];
+  /* light build: one footwell light for both sides and no small console/roof fills (9 → 4 inside the cabin) */
+  if (lite) {
+    spill.splice(3, 6, { light: new THREE.PointLight(0xffffff, 0, 1.8, 1.4), at: [0, 0.25, -0.5], idx: range(107, 163), k: 2.4 });
+  }
   spill.forEach((s) => { s.light.position.set(...s.at); car.add(s.light); });
   spill.push({ light: new THREE.PointLight(0xffffff, 0, 4.5, 1.4), at: [-D * 1.25, 0.6, 0.1], idx: range(163, 197), k: 3.2 });
   car.add(spill[spill.length - 1].light);
@@ -394,7 +402,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
-    bloom.resolution.set(w * (mobile ? 0.35 : 0.5), h * (mobile ? 0.35 : 0.5));
+    bloom.resolution.set(w * (lite ? 0.3 : 0.5), h * (lite ? 0.3 : 0.5));
     camera.aspect = w / h;
     baseFov = w / h < 0.8 ? 96 : w / h < 1.2 ? 86 : 76;
     camera.fov = baseFov + 14 * holdFov;
@@ -819,11 +827,17 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     return span > 0 ? Math.max(0, Math.min(1, -r.top / span)) : 0;
   }
 
-  let last = 0, holdNow = 0;
+  let last = 0, holdNow = 0, slowAcc = 0, slowN = 0;
   const PAPER = new THREE.Color("#ebe8de"), NIGHT = new THREE.Color("#060608");
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = last ? Math.min(0.25, (now - last) / 1000) : 0.016;
+    /* if frames still run long, step the render density down (never below 0.75), once per second at most */
+    if (last) { slowAcc += dt > 0.024 ? 1 : 0; slowN++; }
+    if (slowN >= 60) {
+      if (slowAcc > 24 && dprCap > 0.76) { dprCap = Math.max(0.75, dprCap - 0.2); renderer.setPixelRatio(dprCap); resize(); }
+      slowAcc = 0; slowN = 0;
+    }
     last = now;
     if (!visible) return;
     const target = reduceMotion ? 0.58 : progress();
@@ -835,7 +849,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     camera.rotation.set(THREE.MathUtils.degToRad(P.pitch), THREE.MathUtils.degToRad(P.yaw), 0);
 
     /* the cabin's sky follows the page colour, so nothing reads as an edge on the way in or out */
-    const dk = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dk")) || 0;
+    const dk = parseFloat(document.documentElement.style.getPropertyValue("--dk")) || 0;
     scene.background.copy(PAPER).lerp(NIGHT, dk);
     scene.fog.color.copy(scene.background);
     const hold = smooth(0.85, 1, legIn) * (1 - smooth(0, 0.25, legOut));

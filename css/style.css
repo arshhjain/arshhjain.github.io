@@ -1451,3 +1451,6 @@ body.sound-on .rave-sound { opacity: 0; pointer-events: none; }
 
 /* phones: the big caption wraps inside the screen instead of running off both edges */
 @media (max-width: 760px) { #rave .car-cap { white-space: normal; width: 88vw; text-align: center; font-size: clamp(30px, 9.5vw, 40px); line-height: 1.02; } }
+
+/* the light build: no blend modes over the WebGL canvas (expensive to composite on iPad Safari) */
+#rave.car-lite #raveFlow, #rave.car-lite #raveEdge { mix-blend-mode: normal; }

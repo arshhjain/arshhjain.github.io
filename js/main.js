@@ -366,7 +366,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     lecturelens: [0.03, 0.23, 0.53, 0.82],
     turbine: [0.03, 0.15, 0.37, 0.59, 0.82],
     f1: [0.03, 0.17, 0.36, 0.55, 0.76],
-    rave: [0.04, 0.18, 0.235, 0.31, 0.44, 0.51, 0.64, 0.71],
+    rave: [0.04, 0.1, 0.23, 0.33, 0.49, 0.59],
     cad: [0.03, 0.25, 0.6]
   };
   const stepSections = [];
@@ -401,7 +401,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
          (its own 3.4 s animation), then carry on into the next sheet */
       if (id === "rave" && dir > 0 && stops[i + 1] === undefined) {
         const after = sec.nextElementSibling;
-        scrollToY(pinTop(sec) + 0.85 * pinSpan(sec), { then: () => setTimeout(() => after && scrollToY(pinTop(after)), 3500) });
+        scrollToY(pinTop(sec) + 0.8 * pinSpan(sec), { then: () => setTimeout(() => after && scrollToY(pinTop(after)), 3500) });
         return;
       }
       if (dir > 0) {
@@ -984,7 +984,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     /* the engine hears the raw signal; the visitor hears it through distance */
     src.connect(lpf).connect(gainNode).connect(ctx.destination);
     try {
-      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2611301519");
+      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2611301534");
       worklet = new AudioWorkletNode(ctx, "rave-engine", {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
         processorOptions: { cfg: { ...CFG, palette: engine.target } }
