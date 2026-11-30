@@ -285,6 +285,39 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   if (document.fonts) document.fonts.ready.then(measureStops);
   measureStops();
 
+  /* the carousel also takes sideways input, and stays tied to the page: a sideways swipe over the cards (trackpad,
+     shift+wheel, or a finger on a phone) scrolls the page to the next card's stop, so the vertical position and the
+     card in view always agree. One card per gesture; the swipe's trailing momentum is swallowed. */
+  function stepOrigin(dir) {
+    const n = originStops.length - 1;
+    const i = clamp(originDetent.idx + dir, 0, n);
+    const top = originSection.getBoundingClientRect().top + window.scrollY;
+    scrollToY(top + (originSection.offsetHeight - window.innerHeight) * (i / Math.max(1, n)), { dur: 700 });
+  }
+  let hAcc = 0, hLastT = 0, hFired = false;
+  document.addEventListener("wheel", (e) => {
+    if (!(e.target instanceof Element) || !e.target.closest("#originTrack")) return;
+    let dx = e.deltaX, dy = e.deltaY;
+    if (e.shiftKey && !dx) { dx = dy; dy = 0; }
+    if (Math.abs(dx) <= Math.abs(dy)) return;
+    /* a sideways gesture: keep it away from the page's own wheel handling and the browser's back-swipe */
+    e.preventDefault();
+    e.stopPropagation();
+    const now = performance.now();
+    if (now - hLastT > 180) { hAcc = 0; hFired = false; }
+    hLastT = now;
+    hAcc += dx;
+    if (!hFired && Math.abs(hAcc) > 40) { hFired = true; stepOrigin(Math.sign(hAcc)); }
+  }, { capture: true, passive: false });
+  let tX = 0, tY = 0, tArmed = false;
+  originTrack.addEventListener("touchstart", (e) => { tX = e.touches[0].clientX; tY = e.touches[0].clientY; tArmed = true; }, { passive: true });
+  originTrack.addEventListener("touchmove", (e) => {
+    if (!tArmed) return;
+    const dx = e.touches[0].clientX - tX, dy = e.touches[0].clientY - tY;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) { tArmed = false; stepOrigin(dx < 0 ? 1 : -1); }
+    else if (Math.abs(dy) > 40) tArmed = false;
+  }, { passive: true });
+
   /* DWG 003: four reel stops (Monaco → Hungaroring → Spa → Las Vegas), then the ranking. js/f1.js reads --f1x */
   const f1Sec = document.getElementById("f1");
   if (f1Sec) {

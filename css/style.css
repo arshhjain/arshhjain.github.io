@@ -1446,3 +1446,5 @@ body.sound-on .rave-sound { opacity: 0; pointer-events: none; }
   .f1-model { min-height: 84px; }
   .f1-chart figcaption { display: none; }
 }
+/* the index cards take sideways swipes themselves (main.js); up/down swipes still scroll the page */
+#originTrack { touch-action: pan-y; overscroll-behavior-x: none; }
