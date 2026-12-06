@@ -203,6 +203,15 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   });
   /* the nav and in-page links always work */
   document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#"]'); if (a) unlockHero(); }, true);
+  /* arrival: while the landing sheet is untouched (top of the page, stack not taken apart), CV and Email sit in the
+     hero under the intro; the first scroll or explode hands them to the top bar. Desktop layout only (CSS). */
+  const setArrival = () => {
+    const x = parseFloat(hero.style.getPropertyValue("--x")) || 0;
+    root.classList.toggle("arrival", window.scrollY < 8 && x < 0.04);
+  };
+  new MutationObserver(setArrival).observe(hero, { attributes: true, attributeFilter: ["style"] });
+  window.addEventListener("scroll", setArrival, { passive: true });
+  setArrival();
   explodeBtn.addEventListener("click", (e) => { e.stopPropagation(); toggleHero(); });
   explodeBtn.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); toggleHero(); } });
   hero.addEventListener("click", (e) => { if (!e.target.closest("a, button")) toggleHero(true); });

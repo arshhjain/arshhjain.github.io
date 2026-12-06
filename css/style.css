@@ -1501,3 +1501,39 @@ html.cc-on, html.cc-on * { cursor: none !important; }
 .cc-strip.next span { translate: 0 -2px; }
 .cc-strip.on-dark { color: var(--accent); background: rgba(255, 90, 31, .08); border-color: rgba(255, 90, 31, .5); }
 .cc-strip.on-dark span { background: rgba(10, 10, 14, .85); }
+
+/* ---------- arrival: CV + Email live in the hero until the visitor scrolls or explodes the stack ---------- */
+.sound[hidden] { display: none; }
+.hero-cta { display: flex; gap: 12px; margin-top: 28px; font: 500 13px var(--mono); letter-spacing: .06em; }
+.hero-cta a { padding: 13px 20px 12px; border-width: 1.5px; }
+.hero-cta .cv-btn { box-shadow: 4px 4px 0 var(--accent); }
+.hero-cta .cv-btn:hover { box-shadow: 6px 6px 0 var(--accent); }
+.hero-cta .mail-btn { background: var(--paper); }
+html:not(.arrival) .hero-cta { pointer-events: none; }
+@media (min-width: 861px) {
+  .topbar > .cv-btn, .topbar > .mail-btn {
+    max-width: 120px; overflow: hidden;
+    transition: max-width .5s cubic-bezier(.34, 1.56, .64, 1), padding .5s cubic-bezier(.34, 1.56, .64, 1), border-width .45s, opacity .25s .1s, translate .5s cubic-bezier(.34, 1.56, .64, 1);
+  }
+  html.arrival .topbar > .cv-btn, html.arrival .topbar > .mail-btn {
+    max-width: 0; padding-left: 0; padding-right: 0; border-width: 0; opacity: 0; translate: 0 10px; pointer-events: none;
+    transition: max-width .45s cubic-bezier(.2, .7, .2, 1), padding .45s cubic-bezier(.2, .7, .2, 1), border-width .45s, opacity .15s, translate .45s;
+  }
+  html.arrival .topbar { gap: 24px; }
+  .hero-cta { transition: opacity .3s, translate .45s cubic-bezier(.34, 1.56, .64, 1); }
+  html:not(.arrival) .hero-cta { opacity: 0; translate: 0 -14px; }
+  /* squash and stretch: whichever pair is arriving lands with a squishy pop */
+  html:not(.arrival) .topbar > .cv-btn, html:not(.arrival) .topbar > .mail-btn { animation: squishIn .62s cubic-bezier(.3, 1.4, .5, 1) both; }
+  html:not(.arrival) .topbar > .mail-btn { animation-delay: .06s; }
+  html.arrival .hero-cta a { animation: squishIn .62s cubic-bezier(.3, 1.4, .5, 1) .1s both; }
+  html.arrival .hero-cta .mail-btn { animation-delay: .16s; }
+}
+@keyframes squishIn {
+  0%   { transform: scale(.55, 1.3); }
+  35%  { transform: scale(1.14, .86); }
+  58%  { transform: scale(.95, 1.06); }
+  78%  { transform: scale(1.02, .98); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .hero-cta a, .topbar > .cv-btn, .topbar > .mail-btn { animation: none !important; } }
+@media (max-width: 860px) { .hero-cta { display: none; } }
