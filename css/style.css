@@ -413,7 +413,10 @@ main, .contact { position: relative; z-index: 1; }
 }
 
 /* ---------- blocks ---------- */
-.block { padding: 16vh var(--pad); }
+.block { padding: 16vh var(--pad) 7vh; }
+/* consecutive sheets (record, materials, off the clock, notes) sit closer: ~13vh between them, not 32vh */
+.block + .block { padding-top: 6vh; }
+.block.principle { padding-bottom: 12vh; }
 .block h2 { margin-bottom: 48px; }
 .record-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .rec { border: 1.5px solid var(--ink); padding: 22px; background: var(--paper); }
