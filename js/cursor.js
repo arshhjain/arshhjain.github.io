@@ -8,10 +8,13 @@
   if (!mq.matches) return;
 
   const STRIP = 48;
-  const INTERACTIVE = 'a[href], button, input, select, textarea, label, summary, [role="button"], [tabindex]:not([tabindex="-1"]), .o-card';
+  /* main page + the three geek-out pages (their clickable SVG marks and draggable rulers/sliders included) */
+  const INTERACTIVE = 'a[href], button, input, select, textarea, label, summary, [role="button"], [tabindex]:not([tabindex="-1"]), .o-card, ' +
+    '.hold, .rung:not(.broke):not(.floor), .decay .lane, .decay .hitdot, .pipe li, #sc .dot, #sl g.row, #lc .drv';
   const ROTATE = "#cadCanvas";
-  const SCRUB = "#f1Chart.settled";
-  const DARK = ".dark, .contact";
+  const SCRUB = "#f1Chart.settled, .ruler, #lpSvg, .lbl, .thr";
+  const SCRUB_V = ".mc";
+  const DARK = ".dark, .contact, .ink-sheet, [data-dark]";
 
   const root = document.documentElement;
   const cur = document.createElement("div");
@@ -59,11 +62,18 @@
 
   function classify(el) {
     if (!el || el === document.documentElement) return { mode: "cross", target: null };
-    const hit = el.closest(INTERACTIVE);
+    /* drag surfaces win over their own tabindex/role; a real control inside one still gets the box */
+    const hit0 = el.closest(INTERACTIVE);
+    for (const [sel, m] of [[ROTATE, "rot"], [SCRUB, "scrub"], [SCRUB_V, "scrubv"]]) {
+      const d = el.closest(sel);
+      if (d && !(hit0 && hit0 !== d && d.contains(hit0))) return { mode: m, target: null };
+    }
+    const hit = hit0;
     if (hit && !hit.closest(".stack-wrap") && hit.getBoundingClientRect().width < window.innerWidth * 0.9) return { mode: "box", target: hit };
     if (hit && hit.closest(".stack-wrap")) return { mode: "box", target: hit.closest(".stack-wrap") };
     if (el.closest(ROTATE)) return { mode: "rot", target: null };
     if (el.closest(SCRUB)) return { mode: "scrub", target: null };
+    if (el.closest(SCRUB_V)) return { mode: "scrubv", target: null };
     return { mode: "cross", target: null };
   }
 

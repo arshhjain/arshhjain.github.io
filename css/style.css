@@ -1476,8 +1476,9 @@ html.cc-on, html.cc-on * { cursor: none !important; }
 .cc-next { translate: 0 -8px; } .cc-prev { translate: 0 8px; }
 .cc-next, .cc-prev { transition: opacity .16s, scale .26s cubic-bezier(.34, 1.56, .64, 1), translate .3s cubic-bezier(.34, 1.56, .64, 1); }
 .cc[data-mode="cross"] .cc-cross, .cc:not([data-mode]) .cc-cross,
-.cc[data-mode="box"] .cc-dot, .cc[data-mode="rot"] .cc-rot, .cc[data-mode="scrub"] .cc-scrub,
+.cc[data-mode="box"] .cc-dot, .cc[data-mode="rot"] .cc-rot, .cc[data-mode="scrub"] .cc-scrub, .cc[data-mode="scrubv"] .cc-scrub,
 .cc[data-mode="next"] .cc-next, .cc[data-mode="prev"] .cc-prev { opacity: 1; scale: 1; rotate: 0deg; translate: 0 0; }
+.cc[data-mode="scrubv"] .cc-scrub { rotate: 90deg; }
 /* the crosshair's arms pull in to the dot as the brackets open out, so the two read as one morph */
 .cc[data-mode="box"] .cc-cross { opacity: 0; scale: .2; }
 .cc.down .cc-cross { scale: .72; }
