@@ -96,14 +96,17 @@ h3 { font-size: clamp(26px, 3.4vw, 44px); font-weight: 750; }
 .zones-side { top: 0; bottom: 0; left: -20px; flex-direction: column; }
 .hero-copy {
   position: absolute; left: clamp(20px, 4vw, 56px); top: clamp(24px, 6vh, 64px);
-  max-width: 560px; z-index: 2;
+  max-width: 620px; z-index: 2;
   opacity: calc(1 - var(--x, 0) * 1.6);
   transform: translateY(calc(var(--x, 0) * -60px));
 }
-h1 { font-size: clamp(64px, min(15vw, 26vh), 210px); font-weight: 900; line-height: .82; }
+h1 { font-size: clamp(44px, min(10vw, 17vh), 140px); font-weight: 900; line-height: .82; }
 h1 .dot { color: var(--accent-ink); }
 .lede { font-size: clamp(18px, min(2.2vw, 4vh), 28px); line-height: 1.25; font-weight: 500; margin: 24px 0 10px; max-width: 30ch; }
 .sub { font-family: var(--mono); font-size: 13px; color: var(--ink-2); max-width: 46ch; margin: 0; }
+/* landing: the line about how I think is the headline after the name; the name is a third smaller than it was */
+.hero-copy .lede { font-size: clamp(24px, min(3.4vw, 5.2vh), 44px); line-height: 1.08; font-weight: 650; font-stretch: 110%; letter-spacing: -.015em; max-width: 17ch; margin: 22px 0 14px; }
+.hero-copy .sub { font-size: clamp(13px, min(1.25vw, 2.2vh), 16px); line-height: 1.55; color: var(--ink); max-width: 44ch; }
 
 .stack-wrap {
   position: absolute; right: 42%; top: 50%; width: min(34vw, 460px); aspect-ratio: 1;
