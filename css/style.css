@@ -1460,7 +1460,7 @@ body.sound-on .rave-sound { opacity: 0; pointer-events: none; }
 
 /* ---------- drafting cursor (js/cursor.js; desktop with a fine pointer only) ---------- */
 html.cc-on, html.cc-on * { cursor: none !important; }
-.cc, .cc-box, .cc-strip { position: fixed; pointer-events: none; z-index: 2000; }
+.cc, .cc-box { position: fixed; pointer-events: none; z-index: 2000; }
 .cc { left: 0; top: 0; width: 0; height: 0; color: var(--ink); opacity: 0; transition: opacity .15s; }
 .cc.show { opacity: 1; }
 .cc:not(.on-dark) { color: #fff; mix-blend-mode: difference; }  /* reads as ink on paper and as paper over dark type */
@@ -1472,12 +1472,8 @@ html.cc-on, html.cc-on * { cursor: none !important; }
 .cc-dot { width: 8px; height: 8px; left: -4px; top: -4px; }
 .cc-rot { width: 28px; height: 28px; left: -14px; top: -14px; rotate: -90deg; }
 .cc-scrub { width: 32px; height: 28px; left: -16px; top: -14px; }
-.cc-next, .cc-prev { width: 24px; height: 32px; left: -12px; top: -16px; stroke-width: 1.6; }
-.cc-next { translate: 0 -8px; } .cc-prev { translate: 0 8px; }
-.cc-next, .cc-prev { transition: opacity .16s, scale .26s cubic-bezier(.34, 1.56, .64, 1), translate .3s cubic-bezier(.34, 1.56, .64, 1); }
 .cc[data-mode="cross"] .cc-cross, .cc:not([data-mode]) .cc-cross,
-.cc[data-mode="box"] .cc-dot, .cc[data-mode="rot"] .cc-rot, .cc[data-mode="scrub"] .cc-scrub, .cc[data-mode="scrubv"] .cc-scrub,
-.cc[data-mode="next"] .cc-next, .cc[data-mode="prev"] .cc-prev { opacity: 1; scale: 1; rotate: 0deg; translate: 0 0; }
+.cc[data-mode="box"] .cc-dot, .cc[data-mode="rot"] .cc-rot, .cc[data-mode="scrub"] .cc-scrub, .cc[data-mode="scrubv"] .cc-scrub { opacity: 1; scale: 1; rotate: 0deg; translate: 0 0; }
 .cc[data-mode="scrubv"] .cc-scrub { rotate: 90deg; }
 /* the crosshair's arms pull in to the dot as the brackets open out, so the two read as one morph */
 .cc[data-mode="box"] .cc-cross { opacity: 0; scale: .2; }
@@ -1496,17 +1492,6 @@ html.cc-on, html.cc-on * { cursor: none !important; }
 .cc-box i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 1.5px 1.5px; }
 .cc-box i:nth-child(4) { right: 0; bottom: 0; border-width: 0 1.5px 1.5px 0; }
 
-/* next / back strips: only drawn while the cursor is in them */
-.cc-strip { left: 0; right: 0; height: 48px; display: flex; align-items: center; padding: 0 var(--pad); opacity: 0; transition: opacity .18s;
-  font: 600 11px var(--mono); letter-spacing: .14em; color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.cc-strip.next { bottom: 0; border-top: 1px dashed color-mix(in srgb, var(--ink) 45%, transparent); }
-.cc-strip.prev { top: 0; border-bottom: 1px dashed color-mix(in srgb, var(--ink) 45%, transparent); }
-.cc-strip.show { opacity: 1; }
-.cc-strip span { padding: 2px 8px; background: var(--paper); }
-.cc-strip.next span { translate: 0 -2px; }
-.cc-strip.on-dark { color: var(--accent); background: rgba(255, 90, 31, .08); border-color: rgba(255, 90, 31, .5); }
-.cc-strip.on-dark span { background: rgba(10, 10, 14, .85); }
 
 /* ---------- arrival: CV + Email live in the hero until the visitor scrolls or explodes the stack ---------- */
 .sound[hidden] { display: none; }
