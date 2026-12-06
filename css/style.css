@@ -1457,3 +1457,44 @@ body.sound-on .rave-sound { opacity: 0; pointer-events: none; }
 
 /* the light build: no blend modes over the WebGL canvas (expensive to composite on iPad Safari) */
 #rave.car-lite #raveFlow, #rave.car-lite #raveEdge { mix-blend-mode: normal; }
+
+/* ---------- drafting cursor (js/cursor.js; desktop with a fine pointer only) ---------- */
+html.cc-on, html.cc-on * { cursor: none !important; }
+.cc, .cc-box, .cc-strip { position: fixed; pointer-events: none; z-index: 2000; }
+.cc { left: 0; top: 0; width: 0; height: 0; color: var(--ink); opacity: 0; transition: opacity .15s; }
+.cc.show { opacity: 1; }
+.cc:not(.on-dark) { color: #fff; mix-blend-mode: difference; }  /* reads as ink on paper and as paper over dark type */
+.cc.on-dark { color: var(--accent); }
+.cc svg { position: absolute; display: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
+.cc svg circle { fill: currentColor; stroke: none; }
+.cc-cross { width: 28px; height: 28px; left: -14px; top: -14px; transition: scale .12s; }
+.cc-dot { width: 8px; height: 8px; left: -4px; top: -4px; }
+.cc-rot { width: 28px; height: 28px; left: -14px; top: -14px; }
+.cc-scrub { width: 32px; height: 28px; left: -16px; top: -14px; }
+.cc-next, .cc-prev { width: 24px; height: 32px; left: -12px; top: -16px; stroke-width: 1.6; }
+.cc[data-mode="cross"] .cc-cross, .cc:not([data-mode]) .cc-cross,
+.cc[data-mode="box"] .cc-dot, .cc[data-mode="rot"] .cc-rot, .cc[data-mode="scrub"] .cc-scrub,
+.cc[data-mode="next"] .cc-next, .cc[data-mode="prev"] .cc-prev { display: block; }
+.cc.down .cc-cross { scale: .72; }
+
+/* selection box: four CAD-style corner brackets around the hovered control */
+.cc-box { left: 0; top: 0; opacity: 0; color: var(--ink); transition: opacity .12s, transform .12s ease-out, width .12s ease-out, height .12s ease-out; }
+.cc-box.show { opacity: 1; }
+.cc-box.on-dark { color: var(--accent); }
+.cc-box i { position: absolute; width: 8px; height: 8px; border: 0 solid currentColor; }
+.cc-box i:nth-child(1) { left: 0; top: 0; border-width: 1.5px 0 0 1.5px; }
+.cc-box i:nth-child(2) { right: 0; top: 0; border-width: 1.5px 1.5px 0 0; }
+.cc-box i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 1.5px 1.5px; }
+.cc-box i:nth-child(4) { right: 0; bottom: 0; border-width: 0 1.5px 1.5px 0; }
+
+/* next / back strips: only drawn while the cursor is in them */
+.cc-strip { left: 0; right: 0; height: 48px; display: flex; align-items: center; padding: 0 var(--pad); opacity: 0; transition: opacity .18s;
+  font: 600 11px var(--mono); letter-spacing: .14em; color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.cc-strip.next { bottom: 0; border-top: 1px dashed color-mix(in srgb, var(--ink) 45%, transparent); }
+.cc-strip.prev { top: 0; border-bottom: 1px dashed color-mix(in srgb, var(--ink) 45%, transparent); }
+.cc-strip.show { opacity: 1; }
+.cc-strip span { padding: 2px 8px; background: var(--paper); }
+.cc-strip.next span { translate: 0 -2px; }
+.cc-strip.on-dark { color: var(--accent); background: rgba(255, 90, 31, .08); border-color: rgba(255, 90, 31, .5); }
+.cc-strip.on-dark span { background: rgba(10, 10, 14, .85); }
