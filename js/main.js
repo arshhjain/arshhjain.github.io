@@ -20,7 +20,6 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     { src: "assets/audio/willow.mp3", title: "willow", artist: "Taylor Swift", cover: "assets/audio/willow.jpg", drop: 6.0, hue: 21, sat: 0.09 }
   ];
 
-  const SKY = ["assets/media/sky-01.jpg", "assets/media/sky-02.jpg", "assets/media/sky-03.jpg"];
 
   /* ================= media ================= */
   function wireMedia(fig) {
@@ -33,16 +32,6 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     } else if (el.complete && el.naturalWidth) ok();
     else el.addEventListener("load", ok, { once: true });
   }
-
-  /* night-sky photos: the strip only exists once there are photos to fill it */
-  const skyStrip = document.getElementById("skyStrip");
-  if (skyStrip) SKY.forEach((src) => {
-    const img = new Image();
-    img.alt = "Night sky, shot on iPhone";
-    img.loading = "lazy";
-    img.addEventListener("load", () => skyStrip.appendChild(img), { once: true });
-    img.src = src;
-  });
 
   document.querySelectorAll("[data-media]").forEach(wireMedia);
 
@@ -58,58 +47,9 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
       if (!e.isIntersecting) return;
       e.target.classList.add("in");
       revealObs.unobserve(e.target);
-      if (e.target.id === "lecturelens") runTerminal();
     });
   }, { threshold: 0.18 });
   document.querySelectorAll("[data-reveal]").forEach((el) => revealObs.observe(el));
-
-  /* ================= LectureLens trace ================= */
-  const TRACE = [
-    ["$ ", "POST /upload  syllabus_full.pdf", ""],
-    ["  ", "extract → EasyOCR … 10 chapters", "dim"],
-    ["  ", "sha256  9c1e…a07b  MISS", "miss"],
-    ["  ", "cosine vs cache  < 0.94  MISS", "miss"],
-    ["  ", "gemini-1.5-flash → topics.json", "ok"],
-    ["  ", "cache.put(hash, vector, topics)", "dim"],
-    ["", "", ""],
-    ["$ ", "POST /upload  syllabus_full (re-export).pdf", ""],
-    ["  ", "sha256  4d22…f19c  MISS", "miss"],
-    ["  ", "cosine vs cache  0.98 ≥ 0.94  HIT", "hit"],
-    ["  ", "0 LLM calls · served from cache", "ok"],
-    ["", "", ""],
-    ["$ ", "POST /upload  chapters_1-5.pdf", ""],
-    ["  ", "subset of a cached doc → the hard one", "hit"]
-  ];
-  let termStarted = false;
-  function runTerminal() {
-    if (termStarted) return;
-    termStarted = true;
-    const pre = document.getElementById("term");
-    if (!pre) return;
-    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    const render = (lines, partial) => {
-      pre.innerHTML = lines.map(([p, t, c]) => `<span class="dim">${esc(p)}</span>${c ? `<span class="${c}">${esc(t)}</span>` : esc(t)}`).join("\n")
-        + (partial !== undefined ? "\n" + partial : "") + '<span class="caret"></span>';
-    };
-    if (reduceMotion) { render(TRACE); return; }
-    const done = [];
-    let li = 0, ci = 0;
-    const tick = () => {
-      if (li >= TRACE.length) { render(done); return; }
-      const [p, t] = TRACE[li];
-      if (p === "$ ") {
-        ci++;
-        render(done, `<span class="dim">$ </span>${esc(t.slice(0, ci))}`);
-        if (ci >= t.length) { done.push(TRACE[li]); li++; ci = 0; setTimeout(tick, 260); }
-        else setTimeout(tick, 22);
-      } else {
-        done.push(TRACE[li]); li++;
-        render(done);
-        setTimeout(tick, t ? 300 : 120);
-      }
-    };
-    tick();
-  }
 
   /* ================= pinned scenes ================= */
   const pins = [...document.querySelectorAll(".pin")];
@@ -312,28 +252,60 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   /* hero: collapsed ↔ exploded */
   const heroDetent = makeDetent(hero, { dur: 1100, value: (i) => i, anchor: (i) => i, pick: (p, cur) => (cur === 0 ? (p >= 0.12 ? 1 : 0) : (p < 0.07 ? 0 : 1)) });
 
-  /* index carousel: one card per detent, each stop centres its card */
+  /* index carousel: the track follows the scroll continuously (no stops, no scroll lock, so the page's momentum
+     carries straight through), eased a little so it glides rather than tracks 1:1. The first and last 6% of the
+     pin hold the ends still. A dimension line under the cards shows where you are and that scrolling moves it. */
   const originCards = [...originTrack.querySelectorAll(".o-card")];
-  let originStops = [0];
+  const oLine = document.getElementById("oLine"), oCount = document.getElementById("oCount");
+  const O_IN = 0.06, O_SPAN = 0.88;
+  let originStops = [0], rulerStops = [0, 1];
   function measureStops() {
     const travel = Math.max(1, originTrack.scrollWidth - window.innerWidth);
-    /* centre each card; stops that land within 8% of each other (cards pinned at either end) merge */
-    const raw = originCards.map((c) => clamp((c.offsetLeft - (window.innerWidth - c.offsetWidth) / 2) / travel, 0, 1));
-    originStops = [0];
-    for (const r of raw) if (r > originStops[originStops.length - 1] + 0.08) originStops.push(r);
-    if (1 - originStops[originStops.length - 1] < 0.08) originStops[originStops.length - 1] = 1; else originStops.push(1);
-    if (originDetent.init) { originDetent.init = false; setDetent(originDetent, originDetent.idx, performance.now()); }
-  }
-  const originDetent = makeDetent(originSection, {
-    dur: 900, value: (i) => originStops[i] ?? 0, anchor: (i) => i / Math.max(1, originStops.length - 1),
-    pick: (p, cur) => {
-      const n = originStops.length - 1, pos = p * n;
-      let i = cur;
-      while (i < n && pos > i + 0.35) i++;
-      while (i > 0 && pos < i - 0.35) i--;
-      return i;
+    /* where each card sits centred, as a fraction of the track's travel */
+    originStops = originCards.map((c) => clamp((c.offsetLeft - (window.innerWidth - c.offsetWidth) / 2) / travel, 0, 1));
+    /* strictly increasing version for the ruler: ends pinned to 0 and 1, cards that can't centre spread between */
+    const n = originStops.length - 1;
+    rulerStops = originStops.map((v, i) => (i === 0 ? 0 : i === n ? 1 : v));
+    for (let i = 1; i < n; i++) rulerStops[i] = Math.max(rulerStops[i], rulerStops[i - 1] + 0.02);
+    for (let i = n - 1; i > 0; i--) rulerStops[i] = Math.min(rulerStops[i], rulerStops[i + 1] - 0.02);
+    if (oLine) {
+      oLine.querySelectorAll(".o-tick").forEach((t) => t.remove());
+      originCards.forEach((c, i) => {
+        const t = document.createElement("i");
+        t.className = "o-tick";
+        t.style.left = `${((i / Math.max(1, originCards.length - 1)) * 100).toFixed(2)}%`;
+        t.dataset.n = String(i + 1).padStart(3, "0");
+        oLine.appendChild(t);
+      });
     }
-  });
+  }
+  let oX = 0, oT = 0, oRaf = 0, oLast = 0, oShown = -1;
+  function originTarget() {
+    const p = parseFloat(originSection.style.getPropertyValue("--p")) || 0;
+    return clamp((p - O_IN) / O_SPAN, 0, 1);
+  }
+  function originTick(now) {
+    oRaf = 0;
+    const dt = oLast ? Math.min(0.05, (now - oLast) / 1000) : 0.016;
+    oLast = now;
+    oX += (oT - oX) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 11));
+    if (Math.abs(oT - oX) < 0.0004) oX = oT;
+    originSection.style.setProperty("--x", oX.toFixed(4));
+    /* the ruler runs card to card: piecewise-linear between the points where each card is centred */
+    const st = rulerStops, n1 = st.length - 1;
+    let rul = 1;
+    for (let i = 1; i <= n1; i++) if (oX <= st[i]) { rul = (i - 1 + (oX - st[i - 1]) / Math.max(1e-6, st[i] - st[i - 1])) / n1; break; }
+    originSection.style.setProperty("--oi", rul.toFixed(4));
+    const k = Math.round(rul * n1);
+    if (k !== oShown && oCount) { oShown = k; oCount.textContent = String(k + 1); }
+    if (oX !== oT) oRaf = requestAnimationFrame(originTick); else oLast = 0;
+  }
+  function originFollow() {
+    const t = originTarget();
+    if (t === oT && oX === oT) return;
+    oT = t;
+    if (!oRaf) oRaf = requestAnimationFrame(originTick);
+  }
   window.addEventListener("resize", measureStops);
   if (document.fonts) document.fonts.ready.then(measureStops);
   measureStops();
@@ -342,10 +314,11 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
      shift+wheel, or a finger on a phone) scrolls the page to the next card's stop, so the vertical position and the
      card in view always agree. One card per gesture; the swipe's trailing momentum is swallowed. */
   function stepOrigin(dir) {
-    const n = originStops.length - 1;
-    const i = clamp(originDetent.idx + dir, 0, n);
+    let k = 0, best = 9;
+    originStops.forEach((v, i) => { const d = Math.abs(v - oT); if (d < best) { best = d; k = i; } });
+    const i = clamp(k + dir, 0, originStops.length - 1);
     const top = originSection.getBoundingClientRect().top + window.scrollY;
-    scrollToY(top + (originSection.offsetHeight - window.innerHeight) * (i / Math.max(1, n)), { dur: 700 });
+    scrollToY(top + (originSection.offsetHeight - window.innerHeight) * (O_IN + originStops[i] * O_SPAN), { dur: 700 });
   }
   let hAcc = 0, hLastT = 0, hFired = false;
   document.addEventListener("wheel", (e) => {
@@ -498,10 +471,13 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     for (const s of pins) {
       const r = s.getBoundingClientRect();
       const span = r.height - vh;
-      s.style.setProperty("--p", (span > 0 ? clamp(-r.top / span, 0, 1) : 0).toFixed(4));
+      const v = (span > 0 ? clamp(-r.top / span, 0, 1) : 0).toFixed(4);
+      /* only write when it changed: an identical write still costs a style pass on the whole pinned subtree */
+      if (s._p !== v) { s._p = v; s.style.setProperty("--p", v); }
     }
     const now = performance.now();
     for (const d of detents) setDetent(d, d.pick(parseFloat(d.el.style.getPropertyValue("--p")) || 0, d.idx), now);
+    originFollow();
     explodeBtn.setAttribute("aria-pressed", String(heroDetent.idx === 1));
     const rr = rave.getBoundingClientRect();
     /* --dk: paper → night as Rave Mode arrives, night → paper as it leaves */
@@ -1168,12 +1144,17 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   let raveVisible = false;
   new IntersectionObserver((e) => { raveVisible = e[0].isIntersecting; }, { rootMargin: "40% 0px" }).observe(rave);
 
+  let lastPinKey = "", pinIdle = 0, lastLedOp = "";
   function frame(now) {
-    canvas.style.opacity = !window.__carActive && lastDk > 0 ? lastDk.toFixed(3) : "0";
+    const op = !window.__carActive && lastDk > 0 ? lastDk.toFixed(3) : "0";
+    if (op !== lastLedOp) { lastLedOp = op; canvas.style.opacity = op; }
     const dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0.016;
     lastT = now;
-    updatePins();
-    updateSpatial();
+    /* scroll-driven state only moves when the scroll position or viewport does; skip the layout reads otherwise
+       (a full refresh still runs every 30 frames to catch late layout changes such as fonts or images) */
+    const key = window.scrollY + "|" + window.innerHeight + "|" + window.innerWidth;
+    if (key !== lastPinKey || ++pinIdle > 30) { lastPinKey = key; pinIdle = 0; updatePins(); }
+    if (soundOn) updateSpatial();
     if (raveVisible || soundOn) {
       const usedNative = soundOn && applyNative();
       if (!usedNative && !(soundOn && worklet)) engineStep(soundOn && analyser ? analyser : null);
@@ -1186,7 +1167,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
       mBass.style.width = (engine.liveBass * 100).toFixed(1) + "%";
       mTreb.style.width = (engine.liveTreble * 100).toFixed(1) + "%";
       const lv = [engine.liveBass, engine.liveTreble, (engine.liveBass + engine.liveTreble) / 2, engine.liveBass * 0.7];
-      soundBars.forEach((b, i) => { b.style.height = (soundOn ? 3 + lv[i] * 9 : 3) + "px"; });
+      if (!soundBtn.hidden) soundBars.forEach((b, i) => { b.style.height = (soundOn ? 3 + lv[i] * 9 : 3) + "px"; });
     }
     requestAnimationFrame(frame);
   }

@@ -183,9 +183,9 @@ h1 .dot { color: var(--accent-ink); }
 }
 
 /* ---------- origin ---------- */
-#origin .sticky { display: flex; flex-direction: column; justify-content: center; gap: 36px; padding-top: 64px; }
+#origin .sticky { display: flex; flex-direction: column; justify-content: center; gap: 30px; padding-top: 64px; }
 .origin-head { padding: 0 var(--pad); }
-.origin-head h2 { max-width: 14ch; font-size: clamp(40px, 6.4vw, 92px); }
+.origin-head h2 { max-width: 14ch; font-size: clamp(40px, min(6.4vw, 9.5vh), 92px); }
 .track {
   display: flex; gap: 20px; padding: 0 var(--pad); width: max-content;
   transform: translateX(calc(var(--x, 0) * var(--travel, 0px) * -1));
@@ -1509,3 +1509,21 @@ html:not(.arrival) .hero-cta { pointer-events: none; }
   html:not(.arrival) .hero-cta { opacity: 0; }
 }
 @media (max-width: 860px) { .hero-cta { display: none; } }
+
+/* index carousel: dimension line under the cards. Ticks mark each card (main.js), the marker rides --x,
+   and the hint says plainly that scrolling moves it, then steps aside once you start */
+.o-ruler { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; padding: 0 var(--pad);
+  font: 500 11px var(--mono); letter-spacing: .12em; color: var(--ink-2); }
+.o-hint { white-space: nowrap; transition: opacity .3s; opacity: calc(1 - var(--x, 0) * 6); }
+.o-hint b { display: inline-block; color: var(--accent-ink); animation: oBob 1.4s ease-in-out infinite; }
+@keyframes oBob { 0%, 100% { translate: 0 -2px; } 50% { translate: 0 3px; } }
+.o-line { position: relative; height: 14px; margin-top: 12px; border-left: 1.5px solid var(--ink); border-right: 1.5px solid var(--ink); }
+.o-line::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--ink); }
+.o-tick { position: absolute; top: 3px; width: 1px; height: 8px; background: var(--ink); }
+.o-tick::after { content: attr(data-n); position: absolute; top: -13px; left: 50%; translate: -50% 0; font-size: 9px; letter-spacing: .08em; color: var(--ink-2); }
+.o-mark { position: absolute; top: 50%; left: calc(var(--oi, 0) * 100%); width: 10px; height: 10px; translate: -50% -50%;
+  background: var(--accent); border: 1.5px solid var(--ink); rotate: 45deg; z-index: 1; }
+.o-count { font-variant-numeric: tabular-nums; }
+.o-count b { color: var(--ink); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .o-hint b { animation: none; } }
+@media (max-width: 600px) { .o-ruler { grid-template-columns: 1fr auto; } .o-hint { display: none; } }
