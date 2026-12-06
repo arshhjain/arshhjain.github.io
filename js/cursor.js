@@ -28,6 +28,7 @@
   box.className = "cc-box";
   box.setAttribute("aria-hidden", "true");
   box.innerHTML = "<i></i><i></i><i></i><i></i>";
+  box.classList.add("follow");
   const stripNext = document.createElement("div");
   stripNext.className = "cc-strip next";
   stripNext.setAttribute("aria-hidden", "true");
@@ -39,7 +40,7 @@
   document.body.append(stripPrev, stripNext, box, cur);
   root.classList.add("cc-on");
 
-  let x = -100, y = -100, mode = "cross", target = null, edge = 0, raf = 0, visible = false;
+  let x = -100, y = -100, mode = "cross", target = null, edge = 0, raf = 0, visible = false, wasBoxing = false, followT = 0;
 
   const topbar = document.querySelector(".topbar");
   const prevTop = () => (topbar ? topbar.getBoundingClientRect().bottom : 0);
@@ -91,13 +92,25 @@
     stripNext.classList.toggle("show", edge > 0);
     stripPrev.classList.toggle("show", edge < 0);
     stripPrev.style.top = `${prevTop()}px`;
-    if (mode === "box" && target) {
+    const boxing = mode === "box" && target;
+    if (boxing !== wasBoxing) {
+      /* mode change: let the box spring between the pointer and the control, then go back to tracking 1:1 */
+      wasBoxing = boxing;
+      box.classList.remove("follow");
+      clearTimeout(followT);
+      if (!boxing) followT = setTimeout(() => box.classList.add("follow"), 260);
+    }
+    if (boxing) {
       const r = target.getBoundingClientRect(), pad = 5;
       box.style.transform = `translate3d(${r.left - pad}px, ${r.top - pad}px, 0)`;
       box.style.width = `${r.width + pad * 2}px`;
       box.style.height = `${r.height + pad * 2}px`;
       box.classList.add("show");
-    } else box.classList.remove("show");
+    } else {
+      box.style.transform = `translate3d(${x - 8}px, ${y - 8}px, 0)`;
+      box.style.width = box.style.height = "16px";
+      box.classList.remove("show");
+    }
   }
   const schedule = () => { if (!raf) raf = requestAnimationFrame(update); };
 

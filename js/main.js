@@ -183,6 +183,29 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     if (lockOn && Math.abs(window.scrollY - lockAnchor) > 2) window.scrollTo({ top: lockAnchor, behavior: "instant" });
   }, { passive: true });
   setInterval(() => { if (lockOn && performance.now() > lockUntil && performance.now() - lastWheelT > 140) releaseLock(); }, 60);
+  /* hero wheel glide: a wheel/trackpad flick on the landing sheet never scrolls natively. The first tick hands off to
+     one smooth programmatic glide (down to the exploded view, or back up to the top), and the rest of the flick's
+     momentum is swallowed until the wheel goes quiet. Letting the flick move the page and then pinning it back to the
+     detent's anchor is what made hard scrolls jitter. Runs in the capture phase so the lock/nudge/stop handlers
+     below never see these events. */
+  let heroGlide = false, heroGlideWheelT = 0, heroGlideAbs = 0;
+  window.addEventListener("wheel", (e) => {
+    const now = performance.now(), a = Math.abs(e.deltaY);
+    if (heroGlide) {
+      const fresh = now - heroGlideWheelT > 140 || a > heroGlideAbs * 1.6 + 6;
+      if (autoScrolling || !fresh) { e.preventDefault(); e.stopImmediatePropagation(); heroGlideWheelT = now; heroGlideAbs = a; return; }
+      heroGlide = false;
+    }
+    if (heroLocked || lockOn || e.ctrlKey || Math.abs(e.deltaX) > a) return;
+    const span = heroSpan(), y = window.scrollY;
+    const down = e.deltaY > 0 && y < span * 0.5;
+    const up = e.deltaY < 0 && y > 0 && y <= span + 2;
+    if (!down && !up) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    heroGlide = true; heroGlideWheelT = now; heroGlideAbs = a;
+    scrollToY(down ? span : 0, { dur: 900 });
+  }, { passive: false, capture: true });
   window.addEventListener("wheel", stopScrollAnim, { passive: true });
   window.addEventListener("touchstart", stopScrollAnim, { passive: true });
   function toggleHero(force) {
@@ -205,9 +228,30 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#"]'); if (a) unlockHero(); }, true);
   /* arrival: while the landing sheet is untouched (top of the page, stack not taken apart), CV and Email sit in the
      hero under the intro; the first scroll or explode hands them to the top bar. Desktop layout only (CSS). */
+  const barNav = document.getElementById("siteNav");
+  const barBtns = [...document.querySelectorAll(".topbar > .cv-btn, .topbar > .mail-btn")];
   const setArrival = () => {
     const x = parseFloat(hero.style.getPropertyValue("--x")) || 0;
-    root.classList.toggle("arrival", window.scrollY < 8 && x < 0.04);
+    const on = window.scrollY < 8 && x < 0.04;
+    if (on === root.classList.contains("arrival")) return;
+    /* FLIP the nav: measure, swap, measure, then play the shift with a spring (overshoot past, settle back) */
+    const before = barNav.getBoundingClientRect().left;
+    root.classList.toggle("arrival", on);
+    const dx = before - barNav.getBoundingClientRect().left;
+    if (reduceMotion || Math.abs(dx) < 1) return;
+    const over = -Math.sign(dx) * Math.min(10, Math.abs(dx) * 0.08);
+    barNav.animate([
+      { transform: `translateX(${dx}px)` },
+      { transform: `translateX(${over}px)`, offset: 0.55 },
+      { transform: `translateX(${-over * 0.35}px)`, offset: 0.8 },
+      { transform: "none" }
+    ], { duration: 640, easing: "cubic-bezier(.3, .7, .4, 1)" });
+    if (!on) barBtns.forEach((b, i) => b.animate([
+      { transform: "translateX(36px)", opacity: 0 },
+      { transform: `translateX(${over}px)`, opacity: 1, offset: 0.55 },
+      { transform: `translateX(${-over * 0.35}px)`, offset: 0.8 },
+      { transform: "none", opacity: 1 }
+    ], { duration: 640, delay: 40 * i, easing: "cubic-bezier(.3, .7, .4, 1)", fill: "backwards" }));
   };
   new MutationObserver(setArrival).observe(hero, { attributes: true, attributeFilter: ["style"] });
   window.addEventListener("scroll", setArrival, { passive: true });

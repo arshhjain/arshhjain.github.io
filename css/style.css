@@ -1465,20 +1465,28 @@ html.cc-on, html.cc-on * { cursor: none !important; }
 .cc.show { opacity: 1; }
 .cc:not(.on-dark) { color: #fff; mix-blend-mode: difference; }  /* reads as ink on paper and as paper over dark type */
 .cc.on-dark { color: var(--accent); }
-.cc svg { position: absolute; display: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
+.cc svg { position: absolute; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square;
+  opacity: 0; scale: .4; transition: opacity .16s, scale .26s cubic-bezier(.34, 1.56, .64, 1), rotate .26s cubic-bezier(.34, 1.56, .64, 1); }
 .cc svg circle { fill: currentColor; stroke: none; }
-.cc-cross { width: 28px; height: 28px; left: -14px; top: -14px; transition: scale .12s; }
+.cc-cross { width: 28px; height: 28px; left: -14px; top: -14px; }
 .cc-dot { width: 8px; height: 8px; left: -4px; top: -4px; }
-.cc-rot { width: 28px; height: 28px; left: -14px; top: -14px; }
+.cc-rot { width: 28px; height: 28px; left: -14px; top: -14px; rotate: -90deg; }
 .cc-scrub { width: 32px; height: 28px; left: -16px; top: -14px; }
 .cc-next, .cc-prev { width: 24px; height: 32px; left: -12px; top: -16px; stroke-width: 1.6; }
+.cc-next { translate: 0 -8px; } .cc-prev { translate: 0 8px; }
+.cc-next, .cc-prev { transition: opacity .16s, scale .26s cubic-bezier(.34, 1.56, .64, 1), translate .3s cubic-bezier(.34, 1.56, .64, 1); }
 .cc[data-mode="cross"] .cc-cross, .cc:not([data-mode]) .cc-cross,
 .cc[data-mode="box"] .cc-dot, .cc[data-mode="rot"] .cc-rot, .cc[data-mode="scrub"] .cc-scrub,
-.cc[data-mode="next"] .cc-next, .cc[data-mode="prev"] .cc-prev { display: block; }
+.cc[data-mode="next"] .cc-next, .cc[data-mode="prev"] .cc-prev { opacity: 1; scale: 1; rotate: 0deg; translate: 0 0; }
+/* the crosshair's arms pull in to the dot as the brackets open out, so the two read as one morph */
+.cc[data-mode="box"] .cc-cross { opacity: 0; scale: .2; }
 .cc.down .cc-cross { scale: .72; }
 
-/* selection box: four CAD-style corner brackets around the hovered control */
-.cc-box { left: 0; top: 0; opacity: 0; color: var(--ink); transition: opacity .12s, transform .12s ease-out, width .12s ease-out, height .12s ease-out; }
+/* selection box: four CAD-style corner brackets. In crosshair mode it sits collapsed on the pointer, invisible;
+   when a control is hovered it springs open to the control's bounds, and closes back onto the pointer on the way out */
+.cc-box { left: 0; top: 0; width: 16px; height: 16px; opacity: 0; color: var(--ink);
+  transition: opacity .14s, transform .3s cubic-bezier(.34, 1.4, .64, 1), width .3s cubic-bezier(.34, 1.4, .64, 1), height .3s cubic-bezier(.34, 1.4, .64, 1); }
+.cc-box.follow { transition: opacity .14s; }
 .cc-box.show { opacity: 1; }
 .cc-box.on-dark { color: var(--accent); }
 .cc-box i { position: absolute; width: 8px; height: 8px; border: 0 solid currentColor; }
@@ -1508,29 +1516,10 @@ html.cc-on, html.cc-on * { cursor: none !important; }
 .hero-cta .mail-btn { background: var(--paper); }
 html:not(.arrival) .hero-cta { pointer-events: none; }
 @media (min-width: 861px) {
-  .topbar > .cv-btn, .topbar > .mail-btn {
-    max-width: 120px; overflow: hidden;
-    transition: max-width .5s cubic-bezier(.34, 1.56, .64, 1), padding .5s cubic-bezier(.34, 1.56, .64, 1), border-width .45s, opacity .25s .1s, translate .5s cubic-bezier(.34, 1.56, .64, 1);
-  }
-  html.arrival .topbar > .cv-btn, html.arrival .topbar > .mail-btn {
-    max-width: 0; padding-left: 0; padding-right: 0; border-width: 0; opacity: 0; translate: 0 10px; pointer-events: none;
-    transition: max-width .45s cubic-bezier(.2, .7, .2, 1), padding .45s cubic-bezier(.2, .7, .2, 1), border-width .45s, opacity .15s, translate .45s;
-  }
-  html.arrival .topbar { gap: 24px; }
-  .hero-cta { transition: opacity .3s, translate .45s cubic-bezier(.34, 1.56, .64, 1); }
-  html:not(.arrival) .hero-cta { opacity: 0; translate: 0 -14px; }
-  /* squash and stretch: whichever pair is arriving lands with a squishy pop */
-  html:not(.arrival) .topbar > .cv-btn, html:not(.arrival) .topbar > .mail-btn { animation: squishIn .62s cubic-bezier(.3, 1.4, .5, 1) both; }
-  html:not(.arrival) .topbar > .mail-btn { animation-delay: .06s; }
-  html.arrival .hero-cta a { animation: squishIn .62s cubic-bezier(.3, 1.4, .5, 1) .1s both; }
-  html.arrival .hero-cta .mail-btn { animation-delay: .16s; }
+  /* on arrival the pair is out of the bar entirely; main.js animates the hand-over (nav pushed left with an overshoot) */
+  html.arrival .topbar > .cv-btn, html.arrival .topbar > .mail-btn { display: none; }
+  /* leaving the hero they just fade with the rest of the intro */
+  .hero-cta { transition: opacity .3s; }
+  html:not(.arrival) .hero-cta { opacity: 0; }
 }
-@keyframes squishIn {
-  0%   { transform: scale(.55, 1.3); }
-  35%  { transform: scale(1.14, .86); }
-  58%  { transform: scale(.95, 1.06); }
-  78%  { transform: scale(1.02, .98); }
-  100% { transform: none; }
-}
-@media (prefers-reduced-motion: reduce) { .hero-cta a, .topbar > .cv-btn, .topbar > .mail-btn { animation: none !important; } }
 @media (max-width: 860px) { .hero-cta { display: none; } }
