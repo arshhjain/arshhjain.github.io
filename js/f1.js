@@ -257,11 +257,52 @@
     while (lo < hi) { const md = (lo + hi) >> 1; if (d.lead[md] < target) lo = md + 1; else hi = md; }
     return lo / d.hz;
   }
+  /* The chart's x is each car's own lap count, but cars are spread round the track (the midfield runs most of a lap
+     behind the leader), so no single car's lap can drive the playhead. Instead the playhead is pinned to the passes:
+     it sits on a pass's dot at the moment that pass happens on the map, and moves evenly in time between them. */
+  function anchorsFor(d, c) {
+    const ns = c.race.laps.map((l) => l.n), di = (code) => c.race.drivers.indexOf(code);
+    const leadX = (clk) => {
+      const lp = d.lead[Math.min(d.lead.length - 1, Math.round(clk * d.hz))], j = ns.indexOf(d.laps[0] + Math.floor(lp));
+      return j - 1 + (lp % 1);
+    };
+    const pts = [[clockAtLead(d, 0), leadX(clockAtLead(d, 0))]];
+    for (const ps of d.passes) {
+      const g = di(ps.g), l = di(ps.l);
+      let best = null;
+      c.race.laps.forEach((lap, j) => {
+        if (Math.abs(lap.n - ps.lap) > 1 || !lap.x.some(([a, b]) => a === g && b === l)) return;
+        if (best === null || Math.abs(lap.n - ps.lap) < Math.abs(c.race.laps[best].n - ps.lap)) best = j;
+      });
+      if (best !== null) pts.push([ps.t, best - 0.5]);
+    }
+    pts.sort((u, v) => u[0] - v[0]);
+    /* passes on the same chart lap share one dot column: sweep across that column (about a dot's width) as they happen */
+    const byX = {};
+    pts.slice(1).forEach((q) => { (byX[q[1]] = byX[q[1]] || []).push(q); });
+    for (const grp of Object.values(byX)) {
+      if (grp.length > 1) grp.forEach((q, k) => { q[1] += -0.2 + (0.4 * k) / (grp.length - 1); });
+    }
+    pts.push([d.t1, leadX(d.t1 - 1)]);
+    const mono = [];                                         /* keep the playhead moving forward only */
+    for (const q of pts) if (!mono.length || (q[0] > mono[mono.length - 1][0] && q[1] > mono[mono.length - 1][1])) mono.push(q);
+    return mono;
+  }
+  function lerpAnch(A, v, from, to) {
+    if (v <= A[0][from]) return A[0][to];
+    for (let k = 1; k < A.length; k += 1) {
+      if (v <= A[k][from]) {
+        const f = (v - A[k - 1][from]) / (A[k][from] - A[k - 1][from]);
+        return A[k - 1][to] + (A[k][to] - A[k - 1][to]) * f;
+      }
+    }
+    return A[A.length - 1][to];
+  }
   function playFrom(j, now) {
     const c = charts && charts[modelI], d = telData[modelI];
     if (!c || !d) return;
-    const n = c.race.laps[Math.max(1, Math.min(c.race.laps.length - 1, j))].n;
-    clock0 = clockAtLead(d, Math.max(0, Math.min(d.laps[1] - d.laps[0] + 1, n - d.laps[0])));
+    if (!d.anch) d.anch = anchorsFor(d, c);
+    clock0 = Math.max(0, Math.min(d.t1, lerpAnch(d.anch, j - 1, 1, 0)));
     carT0 = now; lastClock = clock0; flash = {};
   }
   function pulseFor(c, ps) {
@@ -316,8 +357,8 @@
     let lapN = d.laps[0];
     if (leadCar && c) {
       lapN = d.laps[0] + Math.floor(leadP);
-      const j = c.race.laps.findIndex((l) => l.n === lapN);
-      if (live && j > 0) setPlayhead(c, j - 1 + (leadP % 1));
+      if (!d.anch) d.anch = anchorsFor(d, c);
+      if (live) setPlayhead(c, lerpAnch(d.anch, clk, 0, 1));
     }
     /* labels in screen pixels so text stays crisp and readable at any model size */
     cc.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -328,11 +369,11 @@
       const sx = (x * fit.s + fit.x) / dpr, w = cc.measureText(who).width;
       const lx = Math.max(2, Math.min(cv.width / dpr - w - 6, sx - w / 2));   /* never off either side */
       let sy = Math.max(20 + fs + 2, (y * fit.s + fit.y) / dpr - 10);         /* never over the readout */
-      for (let moved = true; moved;) {                                          /* stack passes that land together */
-        moved = false;
-        for (const [bx, by, bw] of boxes) {
-          if (lx < bx + bw + 8 && bx < lx + w + 8 && Math.abs(sy - by) < fs + 6) { sy = by + fs + 6; moved = true; }
-        }
+      const rowH = fs + 6;
+      for (let pass = 0; pass <= boxes.length; pass += 1) {                     /* stack passes that land together */
+        const hit = boxes.find(([bx, by, bw]) => lx < bx + bw + 8 && bx < lx + w + 8 && Math.abs(sy - by) < rowH - 0.5);
+        if (!hit) break;
+        sy = hit[1] + rowH;
       }
       boxes.push([lx, sy, w]);
       cc.globalAlpha = Math.min(1, left * 2.5);
