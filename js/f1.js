@@ -212,63 +212,63 @@
     }
   }
 
-  /* ---------- cars: the busiest stretch of the real race, replayed on the model ----------
-     MODELS[i].t / .v are a lap simulation on the real geometry and gradients (cornering grip with downforce,
-     power-limited acceleration, braking): cumulative lap time and km/h per point. Each race lap plays as one lap of
-     the model in LAP_VIS seconds, starting at the stretch of the race with the most passes (charts[i].win), with a
-     playhead on the chart showing where we are. Every real pass of a lap (its orange dot in the chart) is replayed
-     there: the follower of a pair in the pack takes the car ahead in one of the main braking zones, labelled with the
-     two real drivers, and the dot on the chart pulses. The pack is six generic cars at fixed time gaps, so it
-     compresses under braking and stretches on the straights; the playhead can be dragged to replay any lap. */
-  const LAP_VIS = 4.5, SLOTS_S = [0, 0.7, 1.5, 2.1, 3.0, 3.8], NC = SLOTS_S.length, FLASH_MS = 1500;
-  let carT0 = 0, carRaf = 0, lastTau = 0, play = 8, passS = 3, playJ0 = 1, lastJ = -1, wrapAt = 0;
-  let off = [], passes = [], pending = [], flash = [];
-  function carPos(m, tau, lift) {
-    const t = m.t, n = t.length;
-    tau = ((tau % m.lap) + m.lap) % m.lap;
-    let lo = 0, hi = n - 1;
-    while (lo < hi) { const md = (lo + hi + 1) >> 1; if (t[md] <= tau) lo = md; else hi = md - 1; }
-    const j = (lo + 1) % n, span = (j ? t[j] : m.lap) - t[lo], f = span > 0 ? (tau - t[lo]) / span : 0;
-    const a = m.pts[lo], b = m.pts[j];
-    const L = (u, v) => u + (v - u) * f;
-    const lx = L(a[0], b[0]), ly = L(a[1], b[1]), rx = L(a[2], b[2]), ry = L(a[3], b[3]), h = L(a[4], b[4]) * rise;
-    return [(lx + rx) / 2 + (lx - rx) / 2 * lift, (ly + ry) / 2 + (ly - ry) / 2 * lift - h, L(m.v[lo], m.v[j])];
+  /* ---------- cars: every car of the race, from its real telemetry ----------
+     MODELS[i].src (built by f1v2/tel/build_telemetry.py from FastF1 telemetry, mirrored by TracingInsights) holds,
+     for the shaded stretch of laps, each car's progress around the lap at 1 Hz on the race clock (its real x/y
+     projected onto the same reference lap the model is built from), its pit stops, and every on-track pass with the
+     moment it happened. The model plays that clock at a speed where one lap takes about LAP_VIS seconds; the chart's
+     playhead follows the leader; a pass flashes the passer orange with both drivers' codes, and pulses its dot on
+     the chart when the lap-level count has the same pass. */
+  const LAP_VIS = 4.5, FLASH_MS = 1500;
+  const telData = [], telLoad = [];
+  let carT0 = 0, carRaf = 0, clock0 = 0, lastClock = 0, flash = {};
+  function loadTel(i) {
+    if (!telLoad[i]) {
+      telLoad[i] = fetch(MODELS[i].src).then((r) => r.json()).then((d) => {
+        d.rate = d.t1 / (d.laps[1] - d.laps[0] + 1) / LAP_VIS;       /* race seconds per replay second */
+        const n = d.cars[0].p.length;
+        d.lead = new Float64Array(n);
+        for (let k = 0; k < n; k += 1) {
+          let best = -Infinity;
+          for (const c of d.cars) if (c.p[k] !== null && c.p[k] / 1000 > best) best = c.p[k] / 1000;
+          d.lead[k] = best;
+        }
+        telData[i] = d;
+        if (i === modelI) runCars();
+        return d;
+      });
+    }
+    return telLoad[i];
   }
-  /* start (or restart) playback at race lap index j */
+  function progAt(car, clk, hz) {
+    const x = clk * hz, k = Math.floor(x), f = x - k, a = car.p[k], b = car.p[k + 1];
+    if (a === null || a === undefined) return null;
+    if (b === null || b === undefined) return f < 0.5 ? a / 1000 : null;
+    return (a + (b - a) * f) / 1000;
+  }
+  function onModel(m, prog) {
+    const n = m.pts.length, u = (((prog % 1) + 1) % 1) * n, k = Math.floor(u) % n, f = u - Math.floor(u);
+    const a = m.pts[k], b = m.pts[(k + 1) % n], L = (s, t) => s + (t - s) * f;
+    return [(L(a[0], b[0]) + L(a[2], b[2])) / 2, (L(a[1], b[1]) + L(a[3], b[3])) / 2 - L(a[4], b[4]) * rise];
+  }
+  /* the race clock at which the leader starts lap (stretch-relative) target */
+  function clockAtLead(d, target) {
+    let lo = 0, hi = d.lead.length - 1;
+    while (lo < hi) { const md = (lo + hi) >> 1; if (d.lead[md] < target) lo = md + 1; else hi = md; }
+    return lo / d.hz;
+  }
   function playFrom(j, now) {
-    const c = charts && charts[modelI];
-    if (!c) return;
-    const nL = c.race.laps.length;
-    playJ0 = Math.max(1, Math.min(nL - 1, j));
-    wrapAt = playJ0 <= c.win[1] ? c.win[1] : nL - 1;     /* inside the stretch: loop it; dragged past it: run to the flag */
-    carT0 = now; lastTau = 0; lastJ = -1;
-    off = SLOTS_S.slice(); passes = []; pending = []; flash = new Array(NC).fill(null);
+    const c = charts && charts[modelI], d = telData[modelI];
+    if (!c || !d) return;
+    const n = c.race.laps[Math.max(1, Math.min(c.race.laps.length - 1, j))].n;
+    clock0 = clockAtLead(d, Math.max(0, Math.min(d.laps[1] - d.laps[0] + 1, n - d.laps[0])));
+    carT0 = now; lastClock = clock0; flash = {};
   }
-  function lapNow(m, tau) { return playJ0 + Math.floor(tau / m.lap); }
-  function queueLap(c, m, j) {
-    const xs = c.race.laps[j].x, Z = Math.max(1, m.zones.length);
-    xs.forEach(([g, l], k) => pending.push({ zone: m.zones[k % Z], pair: Math.floor(k / Z) % (NC - 1),
-      who: `${c.race.drivers[g]} ▸ ${c.race.drivers[l]}`, mark: c.lapMark[j] + k, born: j }));
-  }
-  function stepPasses(c, m, tau, now) {
-    const byOff = [...Array(NC).keys()].sort((a, b) => off[a] - off[b]);
-    pending = pending.filter((ev) => {
-      if (lapNow(m, tau) - ev.born > 1) return false;                         /* missed its window: drop it */
-      const ahead = byOff[ev.pair], c2 = byOff[ev.pair + 1];
-      if (passes.some((p) => p.a === ahead || p.b === ahead || p.a === c2 || p.b === c2)) return true;
-      const tz = m.t[ev.zone] - passS / 2;
-      const k0 = Math.floor((lastTau - off[c2] - tz) / m.lap), k1 = Math.floor((tau - off[c2] - tz) / m.lap);
-      if (k0 === k1) return true;                                                /* hasn't reached this zone yet */
-      passes.push({ a: ahead, b: c2, from: tau, oa: off[ahead], ob: off[c2], who: ev.who, mark: ev.mark });
-      return false;
-    });
-    passes = passes.filter((p) => {
-      const u = Math.min(1, (tau - p.from) / passS), e = u * u * (3 - 2 * u);
-      off[p.a] = p.oa + (p.ob - p.oa) * e;
-      off[p.b] = p.ob + (p.oa - p.ob) * e;
-      p.side = Math.sin(Math.PI * Math.min(1, u * 1.15)) * 0.9;
-      if (u > 0.5 && !p.flashed) { p.flashed = true; flash[p.b] = { until: now + FLASH_MS, who: p.who }; pulseMark(p.mark); }
-      return u < 1;
+  function pulseFor(c, ps) {
+    const di = (code) => c.race.drivers.indexOf(code), g = di(ps.g), l = di(ps.l);
+    c.race.laps.forEach((lap, j) => {
+      if (Math.abs(lap.n - ps.lap) > 1) return;
+      lap.x.forEach(([a, b], k) => { if (a === g && b === l) pulseMark(c.lapMark[j] + k); });
     });
   }
   function frameCars(now) {
@@ -278,52 +278,78 @@
     if (key < 0 || snapFor !== key) { paintModel(cx, modelI, rise); snapFor = key; }
     cc.setTransform(1, 0, 0, 1, 0, 0);
     cc.clearRect(0, 0, cvCars.width, cvCars.height);
-    const c = charts && charts[modelI], live = c && landed === modelI && !reduceMotion;
-    let tau = live ? ((now - carT0) / 1000) * play : 0;
-    let j = lapNow(m, tau);
-    if (live && j > wrapAt) { playFrom(c.win[0], now); tau = 0; j = playJ0; }
+    const d = telData[modelI], c = charts && charts[modelI];
+    if (!d) { loadTel(modelI); return; }
+    const live = c && landed === modelI && !reduceMotion;
+    let clk = reduceMotion ? d.t1 / 2 : live ? clock0 + ((now - carT0) / 1000) * d.rate : clockAtLead(d, 0);
+    if (clk > d.t1) { clk = 0; clock0 = 0; carT0 = now; lastClock = 0; flash = {}; }
     if (live) {
-      if (j !== lastJ) { for (let q = Math.max(playJ0, lastJ + 1); q <= j; q += 1) queueLap(c, m, q); lastJ = j; }
-      stepPasses(c, m, tau, now);
-      setPlayhead(c, j - 1 + (tau % m.lap) / m.lap);
+      for (const ps of d.passes) {
+        if (ps.t > lastClock && ps.t <= clk) { flash[ps.g] = { until: now + FLASH_MS, who: `${ps.g} ▸ ${ps.l}` }; pulseFor(c, ps); }
+      }
     }
-    lastTau = tau;
+    lastClock = clk;
     cc.setTransform(fit.s, 0, 0, fit.s, fit.x, fit.y);
-    const lead = off.indexOf(Math.min(...off));
-    const drawn = [...Array(NC).keys()].sort((a, b) => off[b] - off[a]);
-    let leadV = 0;
-    const tags = [];
-    for (const k of drawn) {
-      const ps = passes.find((p) => p.b === k);
-      const [x, y, v] = carPos(m, tau - off[k], ps ? ps.side : 0);
-      if (k === lead) leadV = v;
-      const f = flash[k] && flash[k].until > now ? flash[k] : null;
-      cc.beginPath(); cc.arc(x, y, k === lead ? 2.6 : 2.1, 0, Math.PI * 2);
-      cc.fillStyle = f ? accent : ink; cc.fill();
-      cc.lineWidth = 0.9; cc.strokeStyle = paper; cc.stroke();
+    let leadP = -Infinity, leadCar = null;
+    const dots = [], tags = [];
+    for (const car of d.cars) {
+      const p = progAt(car, clk, d.hz);
+      if (p === null) continue;
+      if (p > leadP) { leadP = p; leadCar = car; }
+      const pit = car.pit.some(([a, b]) => clk >= a && clk <= b);
+      dots.push([car, p, pit]);
+    }
+    for (const [car, p, pit] of dots) {
+      const [x, y] = onModel(m, p), lead = car === leadCar;
+      const f = flash[car.code] && flash[car.code].until > now ? flash[car.code] : null;
+      cc.beginPath(); cc.arc(x, y, lead ? 2.5 : 1.9, 0, Math.PI * 2);
+      cc.fillStyle = pit ? paper : f ? accent : ink; cc.fill();
+      cc.lineWidth = pit ? 0.8 : 0.7; cc.strokeStyle = pit ? ink : paper; cc.stroke();
       if (f) {
         const left = (f.until - now) / FLASH_MS;
-        cc.beginPath(); cc.arc(x, y, 2.6 + (1 - left) * 6, 0, Math.PI * 2);
+        cc.beginPath(); cc.arc(x, y, 2.5 + (1 - left) * 6, 0, Math.PI * 2);
         cc.strokeStyle = accent; cc.lineWidth = 0.7; cc.globalAlpha = left; cc.stroke(); cc.globalAlpha = 1;
         tags.push([x, y, f.who, left]);
       }
+    }
+    /* chart playhead follows the leader through the race */
+    let lapN = d.laps[0];
+    if (leadCar && c) {
+      lapN = d.laps[0] + Math.floor(leadP);
+      const j = c.race.laps.findIndex((l) => l.n === lapN);
+      if (live && j > 0) setPlayhead(c, j - 1 + (leadP % 1));
     }
     /* labels in screen pixels so text stays crisp and readable at any model size */
     cc.setTransform(dpr, 0, 0, dpr, 0, 0);
     const fs = Math.max(10, Math.min(13, Math.round(cv.height / dpr * 0.06)));
     cc.font = `600 ${fs}px "IBM Plex Mono", monospace`;
+    const boxes = [];
     for (const [x, y, who, left] of tags) {
-      const sx = (x * fit.s + fit.x) / dpr, sy = Math.max(20 + fs + 2, (y * fit.s + fit.y) / dpr - 10);   /* never over the readout */
-      const w = cc.measureText(who).width;
+      const sx = (x * fit.s + fit.x) / dpr, w = cc.measureText(who).width;
+      const lx = Math.max(2, Math.min(cv.width / dpr - w - 6, sx - w / 2));   /* never off either side */
+      let sy = Math.max(20 + fs + 2, (y * fit.s + fit.y) / dpr - 10);         /* never over the readout */
+      for (let moved = true; moved;) {                                          /* stack passes that land together */
+        moved = false;
+        for (const [bx, by, bw] of boxes) {
+          if (lx < bx + bw + 8 && bx < lx + w + 8 && Math.abs(sy - by) < fs + 6) { sy = by + fs + 6; moved = true; }
+        }
+      }
+      boxes.push([lx, sy, w]);
       cc.globalAlpha = Math.min(1, left * 2.5);
-      const lx = Math.max(2, Math.min(cv.width / dpr - w - 6, sx - w / 2));   /* and never off either side */
       cc.fillStyle = paper; cc.fillRect(lx - 4, sy - fs, w + 8, fs + 5);
       cc.fillStyle = accent; cc.fillText(who, lx, sy);
       cc.globalAlpha = 1;
     }
+    let kmh = 0;
+    if (leadCar) {
+      const a = progAt(leadCar, Math.max(0, clk - 0.5), d.hz), b = progAt(leadCar, clk + 0.5, d.hz);
+      if (a !== null && b !== null) kmh = (b - a) * d.ref.length_m * 3.6;
+    }
     cc.fillStyle = ink; cc.globalAlpha = 0.75;
-    const lapTxt = live ? `LAP ${c.race.laps[Math.min(j, c.race.laps.length - 1)].n} · ` : "";
-    cc.fillText(`${lapTxt}${Math.round(leadV)} km/h`, 4, fs + 2); cc.globalAlpha = 1;
+    const label = `${m.race.toUpperCase()} · LAP ${lapN}${kmh > 0 ? ` · ${Math.round(kmh)} km/h` : ""}`;
+    const maxW = cv.width / dpr - 8;
+    cc.fillText(cc.measureText(label).width <= maxW ? label : `${m.race.toUpperCase()} · L${lapN}`, 4, fs + 2);
+    cc.globalAlpha = 1;
   }
   function carLoop(now) {
     carRaf = 0;
@@ -336,20 +362,19 @@
   function showModel(i) {
     if (i === modelI) return;
     modelI = i;
-    const m = MODELS[i];
-    play = m.lap / LAP_VIS;
-    passS = Math.max(2.2, Math.min(10, 0.7 * play));
     sizeCanvas();
-    off = SLOTS_S.slice(); passes = []; pending = []; flash = new Array(NC).fill(null);
+    flash = {};
     snapFor = -1;
     rise = reduceMotion ? 1 : 0;   /* shown flat while the chart morphs; settle() raises it once the stop lands */
     riseFrom = 0;
+    loadTel(i);
+    if (i + 1 < MODELS.length) loadTel(i + 1);
     runCars();
   }
   function raiseModel(i) {
     if (i !== modelI || reduceMotion) return;
     if (!riseFrom) riseFrom = performance.now();
-    playFrom(charts[i].win[0], performance.now());
+    loadTel(i).then(() => { if (modelI === i) { playFrom(charts[i].win[0], performance.now()); runCars(); } });
     runCars();
   }
   new ResizeObserver(() => { if (modelI >= 0) { sizeCanvas(); snapFor = -1; runCars(); } }).observe(cv);
