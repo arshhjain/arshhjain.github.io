@@ -20,6 +20,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   const capA = document.getElementById("carCapA");
   const capB = document.getElementById("carCapB");
   const capW = document.getElementById("carCapW");
+  const capE = document.getElementById("carCapE");
   const flowCv = document.getElementById("raveFlow");
   const edgeEl = document.getElementById("raveEdge");
   const coverFig = document.getElementById("raveCover");
@@ -861,6 +862,8 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     const secTop = section.getBoundingClientRect().top;
     capA.classList.toggle("on", secTop < innerHeight * 0.3 && target < ENTRY_TRIP + 0.06 && legIn < 0.55 && !(inOn === false && legIn > 0.05));
     capB.classList.toggle("on", legIn >= 0.98 && legOut === 0 && target < COVER_AT[0] - 0.008);
+    /* the climb out ends in the dark street: close the sheet on a line instead of an empty frame */
+    if (capE) capE.classList.toggle("on", legOut > 0.7 && target < 0.985);
     stepStage(now, target);
     const inWorld = phase === "world";
     /* the cabin lights as the colour lands, and fades back to the dome light between albums */

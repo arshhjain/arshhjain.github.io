@@ -1246,7 +1246,8 @@ html.hero-locked, html.hero-locked body { overflow: hidden; }
 /* the model's facts never widen its column past the model; on very short stages they're dropped */
 .f1-model { min-width: 0; }
 @media (max-width: 600px) {
-  .f1-scene { grid-template: "cap" auto "trk" auto "tally" auto "chart" minmax(0, 1fr) / minmax(0, 1fr); row-gap: 8px; }
+  /* the track drawing and the pass count share a row, so the lap chart gets the height */
+  .f1-scene { grid-template: "cap cap" auto "trk tally" auto "chart chart" minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); row-gap: 8px; column-gap: 10px; }
   .f1-model { min-height: clamp(100px, 22cqh, 170px); }
 }
 
@@ -1527,3 +1528,14 @@ html:not(.arrival) .hero-cta { pointer-events: none; }
 .o-count b { color: var(--ink); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .o-hint b { animation: none; } }
 @media (max-width: 600px) { .o-ruler { grid-template-columns: 1fr auto; } .o-hint { display: none; } }
+
+/* phones: Rave Mode's copy card owns the middle of the screen, so the smaller captions sit below it */
+@media (max-width: 760px) { #rave #carCapW, #rave #carCapE { top: 21%; bottom: auto; font-size: 26px; width: 80vw; max-width: 16ch; } }
+
+/* CAD: the caption row clears the stepper that sits on the sheet's bottom edge */
+#cad .cad-foot { padding-bottom: 40px; }
+/* Record on phones: photo on top at full width, text under it */
+@media (max-width: 600px) {
+  .rec.feature, .rec.feature:not(.isc), .rec.isc { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .rec.feature .media, .rec.feature:not(.isc) .media { aspect-ratio: 4 / 3; max-height: none; }
+}
