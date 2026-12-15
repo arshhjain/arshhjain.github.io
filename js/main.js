@@ -168,6 +168,29 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#"]'); if (a) unlockHero(); }, true);
   /* arrival: while the landing sheet is untouched (top of the page, stack not taken apart), CV and Email sit in the
      hero under the intro; the first scroll or explode hands them to the top bar. Desktop layout only (CSS). */
+  /* email links: a mailto click does nothing on machines with no mail app set up (common on Windows and in Chrome),
+     so every click also copies the address and shows a note with a Gmail fallback. The mailto still fires for
+     people who do have a mail app. */
+  const mailToast = document.createElement("div");
+  mailToast.className = "mail-toast";
+  mailToast.setAttribute("role", "status");
+  document.body.appendChild(mailToast);
+  let mailToastT = 0;
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="mailto:"]');
+    if (!a) return;
+    const addr = a.getAttribute("href").slice(7).split("?")[0];
+    const show = (copied) => {
+      mailToast.innerHTML = `<span>${copied ? "Copied" : "Email"} <b>${addr}</b></span>` +
+        `<a href="https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(addr)}" target="_blank" rel="noopener">Open in Gmail ↗</a>`;
+      mailToast.classList.add("show");
+      clearTimeout(mailToastT);
+      mailToastT = setTimeout(() => mailToast.classList.remove("show"), 5000);
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(addr).then(() => show(true), () => show(false));
+    else show(false);
+  });
+
   const barNav = document.getElementById("siteNav");
   const barBtns = [...document.querySelectorAll(".topbar > .cv-btn, .topbar > .mail-btn")];
   const setArrival = () => {
