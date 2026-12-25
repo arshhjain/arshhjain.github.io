@@ -14,7 +14,7 @@
 
   /* ---------- 003.1 lap chart ---------- */
   const lc = document.getElementById("lc");
-  fetch("races.json").then((r) => r.json()).then((races) => {
+  fetch("../races.json").then((r) => r.json()).then((races) => {
     const W = 1000, H = 420, L = 34, R = 58, T = 10, B = 26;
     const pick = document.getElementById("lcRaces");
     const out = { n: document.getElementById("lcN"), v1: document.getElementById("lcV1n"), v2: document.getElementById("lcV2n"), stops: document.getElementById("lcStops") };
@@ -68,7 +68,7 @@
 
   /* ---------- 003.3 scatter ---------- */
   const sc = document.getElementById("sc");
-  fetch("scatter.json").then((r) => r.json()).then((rows) => {
+  fetch("../scatter.json").then((r) => r.json()).then((rows) => {
     const W = 520, H = 400, L = 44, R = 14, T = 16, B = 40;
     const xmax = 110, ymax = 190;
     const x = (v) => L + (v / xmax) * (W - L - R), y = (v) => H - B - (v / ymax) * (H - T - B);
@@ -110,9 +110,9 @@
   });
 
   /* ---------- 003.4 coefficients ---------- */
-  const COEF = [["Track length", 0.0815], ["Longest straight", 0.0604], ["Corners per km", -0.0567], ["Street circuit", -0.0229], ["DRS zones", 0.0081]];
+  const COEF = [["Track length", 0.121], ["Bends per km", -0.109], ["Longest near-straight", 0.070], ["Street circuit", -0.025]];
   const coef = document.getElementById("coef");
-  const cmax = 0.09;
+  const cmax = 0.13;
   for (const [name, v] of COEF) {
     const li = document.createElement("li");
     const w = (Math.abs(v) / cmax) * 50;
@@ -122,7 +122,7 @@
 
   /* ---------- 003.4 slope chart ---------- */
   const sl = document.getElementById("sl");
-  fetch("ranks.json").then((r) => r.json()).then((rows) => {
+  fetch("../ranks.json?v=2612251430").then((r) => r.json()).then((rows) => {
     const W = 520, H = 560, T = 30, B = 10, xa = 150, xb = 370;
     const y = (k) => T + ((k - 1) / 27) * (H - T - B);
     el("text", { class: "ax", x: xa, y: 14, "text-anchor": "end" }, sl).textContent = "ACTUAL";

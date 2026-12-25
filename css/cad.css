@@ -1,0 +1,128 @@
+/* ---------- DWG 005: the blade page ---------- */
+#cad.cx { margin-top: 0; }
+.cx > .sticky { height: 100dvh; overflow: hidden; }
+.cx #cadCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+.cx #cadCanvas:active { cursor: grabbing; }
+.cx[data-state="0"] #cadCanvas { cursor: default; }
+/* the part of the window the models are framed in: the same place the home preview keeps them */
+.cx-stage { position: absolute; left: 40%; right: 0; top: 64px; bottom: 56px; pointer-events: none; }
+.cx .sheet-head { position: absolute; left: var(--pad); top: 80px; margin: 0; padding: 0; border: 0; display: flex; align-items: center; gap: 14px 18px; pointer-events: none; }
+.cx .sheet-head { flex-wrap: wrap; max-width: 36vw; }
+.cx-made { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; font: 500 13px/1.4 var(--mono); color: var(--ink-2); }
+/* the one-line description belongs to the opening sheet; on phones it moves into the words below the model */
+.cx .sheet-head .sheet-lead { flex-basis: 100%; margin: 0; max-width: 44ch; font-size: clamp(16px, 1.3vw, 20px); line-height: 1.4; }
+.cx-cap .cx-lead { display: none; }
+.cx-cap .cx-keys { margin: 14px 0 0; font: 500 13px/1.45 var(--mono); color: var(--ink-2); }
+@media (pointer: coarse) { .cx-cap .cx-keys { display: none; } }
+.cx-made span:empty { display: none; } #cxNow { color: var(--accent-ink); font-weight: 600; }
+.cx-caps { position: absolute; left: var(--pad); width: min(34vw, 520px); top: 150px; bottom: 84px; pointer-events: none; }
+.cx-cap { position: absolute; left: 0; right: 0; top: 50%; opacity: 0; visibility: hidden; transform: translateY(-50%); }   /* cad3d.js fades and slides these with the scroll */
+.cx-cap.on { opacity: 1; visibility: visible; pointer-events: auto; }
+.cx-cap h4 { margin: 0 0 18px; font-size: clamp(30px, min(3.7vw, 6.6vh), 62px); font-weight: 800; font-stretch: 118%; letter-spacing: -.025em; line-height: 1; text-wrap: balance; }
+.cx-cap p { margin: 0 0 16px; max-width: 40ch; font-size: clamp(16px, 1.3vw, 20px); line-height: 1.45; }
+.cx-cap .cx-key { display: grid; gap: 7px; font: 500 13px/1.3 var(--mono); }
+.cx-key span { display: flex; align-items: center; gap: 10px; }
+.cx-key span::before { content: ""; flex: none; width: 24px; height: 14px; border: 1.5px solid var(--ink); background: repeating-linear-gradient(135deg, #4a483e 0 1.5px, #c9c5b8 1.5px 5px); }
+.cx-key .mine::before { background: repeating-linear-gradient(45deg, #a82a08 0 1.5px, #ff4a1c 1.5px 5px); }
+
+/* tags and dimensions, pinned to the model */
+.cx-tags, .cx-lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.cx-tag { position: absolute; left: 0; top: 0; padding: 3px 8px 2px; white-space: nowrap; font: 600 12.5px/1.45 var(--mono); color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); }
+.cx-tag.mine { background: #ff4a1c; border-color: #ff4a1c; color: #17160f; }
+.cx-lines line { stroke: var(--ink); stroke-width: 1.2; }
+.cx-lines .cx-lens { fill: none; stroke: var(--ink); stroke-width: 2; }
+.cx-lines line.halo { stroke: var(--paper); stroke-width: 3.6; }
+#cxLines circle { fill: #ff4a1c; stroke: var(--ink); stroke-width: 1; }
+.cx-dim path { fill: none; stroke: var(--ink); stroke-width: 1.3; }
+.cx-dim text { font: 600 14px var(--mono); fill: var(--ink); text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--paper); stroke-width: 12px; }
+
+/* the packing puzzle */
+.cx-cap .cx-count { margin: 6px 0 18px; font: 500 15px/1 var(--mono); }
+.cx-count b { font: 800 clamp(48px, 5vw, 84px)/.8 var(--display); font-stretch: 125%; letter-spacing: -.04em; color: var(--accent-ink); margin-right: 6px; }
+.cx-chips, .cx-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.cx-chips button, .cx-row button { min-height: 36px; padding: 6px 12px; font: 600 13px var(--mono); color: var(--ink); background: var(--paper); border: 1.5px solid var(--ink); border-radius: 0; cursor: pointer; }
+.cx-chips button.on { box-shadow: inset 0 -4px 0 var(--ink); }
+.cx-chips button.in { background: #ff4a1c; border-color: #ff4a1c; color: #17160f; }
+.cx-row button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.cx-chips button:focus-visible, .cx-row button:focus-visible, .cx-play input:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+
+/* a handle on the blade, and the handwriting that points at what can be moved */
+.cx-grip { position: absolute; left: -26px; top: -18px; width: 52px; height: 36px; display: none; place-items: center; padding: 0; color: #17160f; background: #ff4a1c; border: 1.5px solid #17160f; border-radius: 0; cursor: grab; touch-action: none; }
+.cx-grip.on { display: grid; } .cx-grip.up svg { transform: rotate(90deg); } .cx-grip:active { cursor: grabbing; }
+@media (hover: hover) { .cx-grip:hover { background: #ff6a43; } }
+.cx-note { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; color: var(--accent-ink); }
+.cx-note span { position: absolute; left: 42px; top: 24px; white-space: nowrap; font: 700 27px/1 "Caveat", cursive; transform: rotate(-3deg); }
+/* on the last sheet the note stands on the paper above the handle, its arrow turned down to it */
+.cx-note.right svg { position: absolute; left: -8px; top: -70px; transform: scaleY(-1); } .cx-note.right span { left: 34px; top: -80px; }
+
+/* free play */
+@media (pointer: coarse) { .cx-play input::-webkit-slider-thumb { width: 22px; height: 36px; } .cx-play input[type="range"] { height: 38px; } }
+.cx-play > :not(h4) { max-width: 380px; }
+.cx-play label, .cx-cap .cx-from { display: block; margin: 16px 0 6px; font: 600 14px var(--mono); }
+.cx-play input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 30px; margin: 0 0 10px; background: linear-gradient(var(--ink), var(--ink)) center / 100% 2px no-repeat; cursor: ew-resize; }
+.cx-play input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 30px; background: #ff4a1c; border: 1.5px solid var(--ink); }
+.cx-play input::-moz-range-thumb { width: 10px; height: 28px; background: #ff4a1c; border: 1.5px solid var(--ink); border-radius: 0; }
+.cx-cap .cx-drag { margin: 14px 0 0; font-size: 15px; color: var(--ink-2); }
+
+.cx-status { position: absolute; left: 70%; top: 50%; transform: translate(-50%, -50%); margin: 0; font: 500 14px var(--mono); }
+.cx-status[hidden], .cx-fallback { display: none; }
+.cx.no-webgl .chapbar, .cx.no-webgl #cadCanvas, .cx.no-webgl .cx-tags, .cx.no-webgl .cx-lines { display: none; }
+.cx.no-webgl .cx-fallback { position: absolute; left: 42%; right: var(--pad); top: 90px; bottom: 90px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.cx-fallback img { width: 100%; height: 100%; min-height: 0; object-fit: contain; mix-blend-mode: multiply; }
+
+/* inside the home page the words wait until the camera has nearly arrived */
+html.embed .cx-ui { transition: opacity .55s ease; }
+html.pv .cx-ui { opacity: 0 !important; }
+
+.cx-tag[hidden] { display: none; }
+@media (max-width: 819px), (max-aspect-ratio: 20/23) {
+  .cx-stage { left: 0; right: 0; top: 116px; bottom: auto; height: calc(100dvh * .5 - 70px); }
+  .cx .sheet-head { top: 66px; left: 16px; }
+  .cx .sheet-head { max-width: none; right: 16px; gap: 4px 12px; } .cx .sheet-head h3 { font-size: 22px; } .cx-made { font-size: 12px; } .cx-made span + span { display: none; }
+  .cx-note span { font-size: 23px; top: 14px; } .cx-note svg { width: 30px; height: 34px; } .cx-note.right svg { top: -58px; } .cx-note.right span { left: 26px; top: -66px; }
+  .cx .sheet-head .sheet-lead, .cx-cap .cx-keys { display: none; } .cx-cap .cx-lead { display: block; font-weight: 600; }
+  .cx-caps { left: 16px; right: 16px; width: auto; top: calc(50dvh + 54px); bottom: 54px; }
+  .cx-cap { top: 0; transform: none; }
+  .cx-cap h4 { font-size: clamp(25px, 7.4vw, 46px); margin-bottom: 10px; }
+  .cx-cap p { font-size: 16px; line-height: 1.4; margin-bottom: 10px; max-width: none; }
+  .cx-tag { font-size: 11px; padding: 2px 5px 1px; }
+  .cx-cap .cx-count { position: absolute; right: 0; top: -44px; margin: 0; }
+  .cx-count b { font-size: 40px; }
+  .cx-chips { gap: 6px; } .cx-chips button { min-height: 40px; padding: 4px 8px; font-size: 11.5px; }
+  .cx-play > :not(h4) { max-width: none; } .cx-play label, .cx-cap .cx-from { margin: 8px 0 2px; } .cx-cap.cx-play .cx-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: 11px; } .cx-play .cx-key span { gap: 6px; } .cx-play h4 { display: none; } .cx-play input[type="range"] { margin-bottom: 4px; } .cx-cap .cx-drag { display: none; }
+  .cx-status { left: 50%; top: 30%; }
+  .cx.no-webgl .cx-fallback { left: 16px; right: 16px; top: 110px; bottom: 52%; }
+}
+/* a phone on its side: everything smaller, and the words keep clear of the title and the chapter bar */
+@media (min-width: 820px) and (max-height: 540px) {
+  .cx .sheet-head { top: 70px; } .cx .sheet-head h3 { font-size: 20px !important; } .cx-made, .cx-note, .cx .sheet-head .sheet-lead, .cx-cap .cx-keys, .cx-cap .cx-end { display: none; }
+  .cx-caps { top: 102px; bottom: 12px; width: 35vw; } .cx-cap { top: 0; transform: none; }
+  .cx-cap h4 { font-size: 25px; margin-bottom: 8px; } .cx-cap p { font-size: 14.5px; line-height: 1.35; margin-bottom: 8px; }
+  .cx-cap .cx-count { margin: 0 0 8px; } .cx-count b { font-size: 34px; } .cx-chips { gap: 5px; } .cx-chips button, .cx-row button { min-height: 30px; padding: 3px 8px; font-size: 11.5px; }
+  .cx-play h4, .cx-cap .cx-drag, .cx-cap .cx-from, .cx-cap.cx-play .cx-key { display: none; } .cx-play label { margin: 6px 0 0; } .cx-play input[type="range"] { margin-bottom: 4px; }
+  .cx-stage { bottom: 60px; }
+}
+/* an upright tablet has the height to give the model more of it */
+@media (min-width: 600px) and (max-aspect-ratio: 20/23) {
+  .cx-stage { top: 130px; height: calc(62dvh - 100px); }
+  .cx-caps { top: calc(62dvh + 44px); left: var(--pad); right: var(--pad); } .cx .sheet-head { left: var(--pad); top: 76px; } .cx .sheet-head h3 { font-size: 30px; }
+  .cx-cap p { font-size: 19px; max-width: 60ch; } .cx-play > :not(h4) { max-width: 560px; }
+}
+/* short phones: everything has to end above the chapter bar */
+@media (max-width: 599px) and (max-height: 700px) {
+  .cx-cap p { font-size: 15px; line-height: 1.34; margin-bottom: 8px; }
+  .cx-cap .cx-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; } .cx-key span { gap: 6px; } .cx-key span::before { width: 18px; height: 11px; }
+  .cx-cap.cx-play .cx-key, .cx-cap .cx-end { display: none; }
+  .cx-chips { gap: 5px; } .cx-chips button { min-height: 32px; padding: 3px 8px; }
+}
+@media (max-width: 599px) and (max-height: 820px) { .cx-cap.cx-play .cx-key { display: none; } }
+/* short laptop windows: the busiest two sheets have to clear the title */
+.cx-cap .cx-keys { max-width: 54ch; }
+@media (min-width: 820px) and (min-height: 541px) and (max-height: 780px) and (min-aspect-ratio: 20/23) {
+  .cx-cap h4 { font-size: clamp(28px, min(3vw, 5.6vh), 42px); margin-bottom: 12px; } .cx-cap p { font-size: 15.5px; line-height: 1.38; margin-bottom: 9px; }
+  .cx-cap .cx-count { margin: 0 0 9px; } .cx-count b { font-size: 40px; } .cx-chips button, .cx-row button { min-height: 32px; padding: 4px 10px; }
+  .cx-cap .cx-keys { margin-top: 10px; font-size: 12px; line-height: 1.4; }
+  .cx-play label, .cx-cap .cx-from { margin: 9px 0 3px; } .cx-play input[type="range"] { margin-bottom: 4px; }
+  .cx-cap.cx-play .cx-key { display: flex; gap: 14px; font-size: 11.5px; margin: 8px 0 0; } .cx-cap .cx-drag { margin-top: 8px; font-size: 14px; }
+}
+@media (min-width: 820px) and (min-height: 541px) and (max-height: 640px) and (min-aspect-ratio: 20/23) { .cx-cap .cx-drag { display: none; } }

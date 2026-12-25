@@ -46,13 +46,13 @@
       {
         label: "STUDENT 1 · FIRST UPLOAD", cls: "ph-a",
         main: "M80 90 H920", fork: "UNDERSTAND", side: "M590 120 L500 196", dur: 4600,
-        steps: { UPLOAD: "file lands in uploads/", EXTRACT: "text out · file deleted", RECALL: "nothing ≥ 0.85 · MISS", UNDERSTAND: "Gemini → {subject, tree}", STORE: "output + vector → cache.db", TOPICS: "3 gates · +1 hit per node", RENDER: "tree + ticks" },
+        steps: { UPLOAD: "file lands in uploads/", EXTRACT: "text out · file deleted", RECALL: "nothing ≥ 0.85 · MISS", UNDERSTAND: "Gemini → {subject, tree}", STORE: "output + vector → cache.db", TOPICS: "2 gates · +1 hit per node", RENDER: "tree + ticks" },
         skip: []
       },
       {
         label: "STUDENT 2 · SAME LECTURE", cls: "ph-b",
         main: "M80 90 H390 L478 200 L390 90 V60 C390 8 760 8 760 60 V90 H920", fork: "", side: "M0 0", dur: 6200,
-        steps: { UPLOAD: "file lands in uploads/", EXTRACT: "text out · file deleted", RECALL: "student 1's row ≥ 0.85 · HIT", UNDERSTAND: "skipped · no LLM call", STORE: "stored output read back", TOPICS: "3 gates · +1 hit per node", RENDER: "'served from cache'" },
+        steps: { UPLOAD: "file lands in uploads/", EXTRACT: "text out · file deleted", RECALL: "student 1's row ≥ 0.85 · HIT", UNDERSTAND: "skipped · no LLM call", STORE: "stored output read back", TOPICS: "2 gates · +1 hit per node", RENDER: "'served from cache'" },
         skip: ["UNDERSTAND"]
       }
     ];
@@ -103,7 +103,7 @@
     setPhase(0);
     if (reduce) { [...log.children].forEach((li) => li.classList.add("on")); return; }
     new IntersectionObserver((en) => {
-      visible = en[0].isIntersecting;
+      visible = en.at(-1).isIntersecting;
       if (visible && !raf) { setPhase(0); raf = requestAnimationFrame(frame); }
     }, { threshold: 0.3 }).observe(svg);
   })();
@@ -117,23 +117,23 @@
       `<span class="dim">$ analyze_text(lecture)  · model gemini-3-flash-preview · contract in system_instruction</span>`,
       `<span class="dim">← raw response</span>`,
       `<span class="strike">\`\`\`json</span>`,
-      `{ ${k("subject")}: "Machine Learning",`,
-      `  ${k("tree")}: { ${k("topic")}: "Supervised Learning", ${k("children")}: [`,
-      `    { ${k("topic")}: "Linear Regression", ${k("children")}: [`,
-      `        { ${k("topic")}: "Cost Function", ${k("children")}: [] },`,
-      `        { ${k("topic")}: "Gradient Descent", ${k("children")}: [] } ] },`,
-      `    { ${k("topic")}: "Logistic Regression", ${k("children")}: [`,
-      `        { ${k("topic")}: "Sigmoid Function", ${k("children")}: [] } ] } ] } }`,
+      `{ ${k("subject")}: "Deep Learning",`,
+      `  ${k("tree")}: { ${k("topic")}: "Convolutional Neural Networks", ${k("children")}: [`,
+      `    { ${k("topic")}: "Convolution Layers", ${k("children")}: [`,
+      `        { ${k("topic")}: "Filters and Kernels", ${k("children")}: [] },`,
+      `        { ${k("topic")}: "Stride and Padding", ${k("children")}: [] } ] },`,
+      `    { ${k("topic")}: "Going Deeper", ${k("children")}: [`,
+      `        { ${k("topic")}: "Residual Connections", ${k("children")}: [] } ] } ] } }`,
       `<span class="strike">\`\`\`</span>`,
       `<span class="dim">slice [first "{" … last "}"] → json.loads</span>  <span class="ok">✓</span>`,
-      `<span class="ok">subject</span>  Machine Learning`,
-      `<span class="ok">flatten</span>  Supervised Learning · Linear Regression · Cost Function · Gradient Descent · Logistic Regression · Sigmoid Function`,
+      `<span class="ok">subject</span>  Deep Learning`,
+      `<span class="ok">flatten</span>  Convolutional Neural Networks · Convolution Layers · Filters and Kernels · Stride and Padding · Going Deeper · Residual Connections`,
       `<span class="hit">→ 6 topics handed to 001.4</span> <span class="caret"></span>`
     ];
     if (reduce) { pre.innerHTML = lines.join("\n"); return; }
     let started = false;
     new IntersectionObserver((e) => {
-      if (!e[0].isIntersecting || started) return;
+      if (!e.at(-1).isIntersecting || started) return;
       started = true;
       let i = 0;
       const tick = () => {
@@ -299,7 +299,7 @@
     el("line", { x1: 0, x2: 0, y1: 26, y2: 92 }, cur);
     el("rect", { class: "grip", x: -11, y: 88, width: 22, height: 26 }, cur);
     el("path", { class: "grip-l", d: "M-4 95 V107 M0 95 V107 M4 95 V107" }, cur);
-    const cl = el("text", { class: "cursor-l", x: 16, y: 106 }, cur);
+    const cl = el("text", { class: "cursor-l", x: 16, y: 108 }, cur);
     const words = {
       "0.85": ["serve the peer's map", "call Gemini"],
       "0.65": ["reuse topic id", "new topic"],
@@ -331,10 +331,10 @@
   (() => {
     const root = $("#mTree");
     if (!root) return;
-    const tree = { topic: "Supervised Learning", children: [
-      { topic: "Linear Regression", children: [{ topic: "Cost Function" }, { topic: "Gradient Descent" }] },
-      { topic: "Logistic Regression", children: [{ topic: "Sigmoid Function" }, { topic: "Decision Boundary" }] },
-      { topic: "Evaluation", children: [{ topic: "Train/Test Split" }] }
+    const tree = { topic: "Convolutional Neural Networks", children: [
+      { topic: "Convolution Layers", children: [{ topic: "Filters and Kernels" }, { topic: "Stride and Padding" }] },
+      { topic: "Going Deeper", children: [{ topic: "Residual Connections" }, { topic: "Max Pooling" }] },
+      { topic: "Using the Network", children: [{ topic: "Transfer Learning" }] }
     ] };
     const render = (node, depth) => {
       const li = document.createElement("li");
@@ -388,7 +388,7 @@
       ["UNDERSTAND", [["Clean JSON", "json.loads straight"], ["Fenced or chatty JSON", "slice first { … last }"], ["Still unparseable", "500 with the parse error"]]],
       ["TOPIC IDENTITY", [["Exact name", "reuse the row"], ["Nearest name ≥ 0.65", "reuse that id"], ["Nothing close", "insert a new topic"]]],
       ["CONSTITUTION", [["Best rule ≥ 0.45", "query: topic + source_name"], ["No rule, or too weak", "query: topic + 'university lecture'"]]],
-      ["YOUTUBE SCRAPE", [["ytInitialData = {…};", "first regex"], ["…inside a <script> block", "DOTALL regex"], ["Brace-counting scanner", "walks { } from the variable name"], ["Blocked, or zero videos", "plain search-results URL"]]],
+      ["YOUTUBE SCRAPE", [["ytInitialData = {…};", "first regex"], ["Brace-counting scanner", "walks { } from the variable name"], ["Blocked, or zero videos", "plain search-results URL"]]],
       ["BACKGROUND LOOP", [["Batch resolves", "3 workers · top-20 trending"], ["One topic throws", "logged · other futures carry on"], ["Whole iteration throws", "sleep 60 s, go again"]]],
       ["TIMESTAMPS", [["%Y-%m-%d %H:%M:%S", "SQLite's default"], ["ISO 8601", "datetime.fromisoformat"], ["Unparseable", "treat the hit as now"]]],
       ["SCHEMA", [["Current schema", "no-op"], ["Missing columns", "ALTER TABLE … ADD COLUMN"], ["Old topic_name schema", "drop and rebuild"]]]

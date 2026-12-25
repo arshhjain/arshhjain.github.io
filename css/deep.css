@@ -1,0 +1,29 @@
+/* The deep dives (/lecturelens/geek/, /turbine/geek/, /f1/geek/). Loaded last on those three pages, so they read as part of
+   the project pages: no drawn border, one plain sheet after another, figures sitting flat on the paper. */
+.geek main { background: var(--paper); }
+.geek .cover { height: auto; min-height: 0; margin: 0; padding: clamp(112px, 17vh, 176px) var(--pad) clamp(56px, 10vh, 104px); background: var(--paper); }
+.geek .cover-copy { max-width: 1000px; }
+.geek .cover-copy .cover-h { margin: 0; font-size: clamp(40px, 6.2vw, 96px); font-weight: 800; font-stretch: 125%; letter-spacing: -.025em; line-height: .98; text-wrap: balance; }
+.geek .cover-copy p { max-width: 52ch; margin: 22px 0 0; font-size: clamp(17px, 1.4vw, 21px); line-height: 1.45; text-wrap: pretty; }
+.geek .dreg { margin-top: clamp(32px, 6vh, 60px); border-width: 1.5px 0; font-size: 14px; }
+.geek .dreg li > a { padding: 13px 0; transition: padding .22s cubic-bezier(.3, 1.4, .5, 1), background .15s, color .15s; }
+.geek .reg-head { padding-left: 0; padding-right: 0; }
+.geek .dreg a:active { background: var(--ink); color: var(--paper); }
+
+.geek .sheet { margin: 0; padding: clamp(56px, 10vh, 112px) var(--pad); border: 0; border-top: 2px solid var(--ink); outline: 0; scroll-margin-top: 44px; }
+.geek .sheet-head { border-bottom: 0; padding-bottom: 0; margin-bottom: clamp(24px, 4vh, 40px); }
+.geek .sheet-head h3 { font-size: clamp(32px, 4vw, 60px); }
+.geek .big { text-wrap: pretty; }
+.geek .fig { box-shadow: none; }
+
+.geek .sheet-foot { min-height: 0; padding-top: clamp(72px, 16vh, 160px); grid-template-columns: minmax(0, 1fr) auto; }
+.geek .sf-back { font-size: clamp(28px, 4.4vw, 64px); }
+.geek .sheet-foot .link { font-weight: 600; letter-spacing: 0; line-height: 1.4; font-stretch: 100%; }
+@media (max-width: 760px) { .geek .sheet-foot { grid-template-columns: 1fr; } }
+
+/* a figure's own little controls, sized for a finger */
+@media (pointer: coarse) {
+  .geek .chip { padding: 10px 12px; }
+  .geek .reqs a { padding: 9px 10px; }
+  .geek .rung .brk { padding: 9px 8px; }
+}

@@ -30,7 +30,7 @@
 #sc .grid { stroke: var(--line); }
 #sc .dot { fill: var(--ink); opacity: .55; transition: cy .7s cubic-bezier(.2, .7, .2, 1), opacity .2s; cursor: pointer; }
 #sc .dot.qat { fill: var(--accent); opacity: 1; }
-#sc .dot:hover { opacity: 1; }
+@media (hover: hover) { #sc .dot:hover { opacity: 1; } }
 #sc .fit { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; transition: all .7s cubic-bezier(.2, .7, .2, 1); }
 #sc .rlab { font: 700 15px var(--mono); fill: var(--accent); }
 .sc-read { margin: 8px 0 0; font: 11px var(--mono); color: var(--ink-2); min-height: 1.5em; }
@@ -38,9 +38,9 @@
 /* 003.4 model */
 .stat-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .stat-list li { border: 1.5px solid var(--ink); padding: 10px 12px; display: grid; gap: 2px; }
-.stat-list span { font: 10px var(--mono); letter-spacing: .12em; color: var(--ink-2); }
+.stat-list span { font: 11px var(--mono); letter-spacing: .12em; color: var(--ink-2); }
 .stat-list b { font: 800 30px var(--display); font-stretch: 115%; line-height: 1.05; }
-.stat-list em { font: 10px var(--mono); font-style: normal; color: var(--ink-2); }
+.stat-list em { font: 11px var(--mono); font-style: normal; color: var(--ink-2); }
 .coef { list-style: none; margin: 0; padding: 0; font: 12px var(--mono); }
 .coef li { display: grid; grid-template-columns: 150px 1fr 56px; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .coef li:last-child { border-bottom: 0; }
@@ -54,8 +54,10 @@
 #sl .ln.big { stroke: var(--accent); opacity: .75; }
 #sl g.row { cursor: pointer; }
 #sl g.row text { font: 500 10.5px var(--mono); fill: var(--ink-2); }
-#sl g.row:hover .ln, #sl g.row.hot .ln { opacity: 1; stroke-width: 2.6; }
-#sl g.row:hover text, #sl g.row.hot text { fill: var(--ink); font-weight: 700; }
+#sl g.row.hot .ln { opacity: 1; stroke-width: 2.6; }
+@media (hover: hover) { #sl g.row:hover .ln { opacity: 1; stroke-width: 2.6; } }
+#sl g.row.hot text { fill: var(--ink); font-weight: 700; }
+@media (hover: hover) { #sl g.row:hover text { fill: var(--ink); font-weight: 700; } }
 
 .gaps li { grid-template-columns: 78px 1fr; }
 
@@ -64,3 +66,12 @@
   .coef li { grid-template-columns: 110px 1fr 44px; }
   .lc-key { margin-left: 0 !important; }
 }
+
+/* 003.1-B: the race replay, once the project's opening sheet */
+#f1 .f1-stage { height: clamp(560px, 78vh, 760px); margin-top: 18px; }
+#f1 .f1-copy, #f1 .f1-rank { display: none; }
+@media (max-width: 900px) { #f1 .f1-stage { height: 720px; } }
+.copy .stat-list + .fig-note { margin-top: 16px; }
+.sheet-body > * { min-width: 0; }
+@media (max-width: 760px) { .revs.fk td:first-child { white-space: normal; } }
+#s1 #f1 { margin-bottom: 0; }

@@ -38,7 +38,7 @@
       { h: "Label", p: ["Each box gets a level from my proxy rule (002.2). The image takes its worst box: highest level, ties go to the bigger box.", "One type and one level per photo."], d: [["RULE", "class base ± 1 by box area"], ["CHANGED", "473 of 1,065 labels"]] },
       { h: "Group", p: ["Frames are chained into sequences by frame number and pixel difference, then whole sequences are split 70 / 15 / 15 (002.3)."], d: [["GROUPS", "361"], ["TRAIN · VAL · TEST", "747 · 159 · 159 images"]] },
       { h: "Train", p: ["Pretrained ResNet50, CBAM and two heads, fine-tuned end to end (002.4). Heavy augmentation on the training split only: affine, rotation, lighting, motion blur, fog.", "The best epoch is picked on validation macro-F1."], d: [["EPOCHS", "12"], ["INPUT", "224 × 224"]] },
-      { h: "Evaluate", p: ["The test set is used once, at the end. Every number on this page was recomputed from the saved checkpoints on 22 November by scripts/verify_test_metrics.py."], d: [["TEST", "159 images · 36 groups"], ["MODEL C", "92.45% acc · 0.346 MAE"]] },
+      { h: "Evaluate", p: ["The test set is used once, at the end. Every first-split number on this page was recomputed from the saved checkpoints on 22 November by scripts/verify_test_metrics.py."], d: [["TEST", "159 images · 36 groups"], ["MODEL C", "92.45% acc · 0.346 MAE"]] },
       { h: "Triage", p: ["The dispatch board in the repo (app/dispatch_board.py) turns each prediction into a ticket. The type picks one of five crews: structural (crack, craze crack), laminate (delamination), leading-edge (erosion), lightning protection, or coating (surface damage). Each crew's queue is ordered by level, then by arrival.", "Below 60% confidence the ticket goes to a human inspector instead. All of this is fixed rules on top of the model, not something it learned."], d: [["TYPE →", "one of 5 crews"], ["LEVEL →", "queue position"], ["< 60% →", "human inspector"]] }
     ];
     const items = [...list.children];
@@ -52,8 +52,8 @@
   })();
 
   /* data shared by several sheets */
-  const framesP = fetch("frames.json").then((r) => r.json());
-  const recsP = fetch("../assets/media/turbine/test-records.json").then((r) => r.json());
+  const framesP = fetch("../frames.json").then((r) => r.json());
+  const recsP = fetch("../../assets/media/turbine/test-records.json").then((r) => r.json());
 
   /* ---------- 002.2 label rule ---------- */
   (() => {
@@ -260,7 +260,7 @@
     const ROWS = [["Always say L4 (most common)", 0.981], ["Lookup, predicted class", 0.535], ["Lookup, true class (oracle)", 0.415], ["Learned ordinal head", 0.346, true]];
     mae.innerHTML = ROWS.map(([l, v, h]) => `<div class="row${h ? " head" : ""}"><span>${l}</span><i data-w="${v}"></i><b>${v.toFixed(3)}</b></div>`).join("");
     new IntersectionObserver((e, o) => {
-      if (!e[0].isIntersecting) return;
+      if (!e.at(-1).isIntersecting) return;
       mae.querySelectorAll("i").forEach((i) => { i.style.width = `${(+i.dataset.w / 1) * 100}%`; });
       o.disconnect();
     }, { threshold: 0.3 }).observe(mae);
@@ -315,11 +315,11 @@
     };
     const fv = { raw: $("#fvRaw"), cam: $("#fvCam"), img: $(".fv-img"), id: $("#fvId"), t: $("#fvTrue"), p: $("#fvPred"), p2: $("#fvP2"), note: $("#fvNote"), tog: $("#fvToggle") };
     let recs = {};
-    grid.innerHTML = MISSES.map((id) => `<button data-id="${id}" class="${ALL3.includes(id) ? "all" : ""}" aria-label="Test image ${id}"><img src="../assets/media/turbine/fail/${id}.jpg" alt="" loading="lazy"><span>${id}</span></button>`).join("");
+    grid.innerHTML = MISSES.map((id) => `<button data-id="${id}" class="${ALL3.includes(id) ? "all" : ""}" aria-label="Test image ${id}"><img src="../../assets/media/turbine/fail/${id}.jpg" alt="" loading="lazy"><span>${id}</span></button>`).join("");
     function show(id) {
       grid.querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.id === id));
-      fv.raw.src = `../assets/media/turbine/fail/${id}.jpg`;
-      fv.cam.src = `../assets/media/turbine/fail/${id}-cam.jpg`;
+      fv.raw.src = `../../assets/media/turbine/fail/${id}.jpg`;
+      fv.cam.src = `../../assets/media/turbine/fail/${id}-cam.jpg`;
       fv.raw.alt = `Test image ${id}`;
       const r = recs[id];
       fv.id.textContent = `${id}.jpg`;

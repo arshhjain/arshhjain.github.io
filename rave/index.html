@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" style="--dk:1">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<title>Rave Mode — Arsh Jain</title>
+<meta name="description" content="The room reacts to whatever's playing. Python · FFT · UDP · WLED.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#ebe7dc">
+<link rel="canonical" href="https://arshhjain.github.io/rave/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Arsh Jain">
+<meta property="og:title" content="Rave Mode — Arsh Jain">
+<meta property="og:description" content="The room reacts to whatever's playing. Python · FFT · UDP · WLED.">
+<meta property="og:url" content="https://arshhjain.github.io/rave/">
+<meta property="og:image" content="https://arshhjain.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Arsh Jain — portfolio drawn as an engineering sheet">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Rave Mode — Arsh Jain">
+<meta name="twitter:description" content="The room reacts to whatever's playing. Python · FFT · UDP · WLED.">
+<meta name="twitter:image" content="https://arshhjain.github.io/assets/og.png">
+<script src="js/gfx.js?v=2612251430"></script><script src="js/pv.js?v=2612251430"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=2612251430">
+<link rel="stylesheet" href="css/pages.css?v=2612251430">
+<link rel="stylesheet" href="css/rave-page.css?v=2612251430">
+<link rel="expect" href="rave/#ready" blocking="render">
+</head>
+<body class="project" data-id="rave">
+<a class="skip" href="rave/#rave">Skip to the project</a>
+<header class="topbar">
+  <a class="mark" href="/">A.JAIN<span class="sheet-now" id="sheetNow">DWG 004 · Rave Mode</span></a>
+  <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="siteNav">Menu</button>
+  <nav id="siteNav" aria-label="Sections">
+    <a href="/#projects" data-for="projects" aria-current="true">Projects</a>
+    <a href="/#bom" data-for="bom">Skills</a>
+    <a href="/#record" data-for="record">Record</a>
+    <a href="/#contact" data-for="contact">Contact</a>
+  </nav>
+  <a class="cv-btn" href="assets/Arsh_Jain_CV.pdf?v=2612251430" download="Arsh_Jain_CV.pdf">CV ↓</a>
+  <a class="mail-btn" href="mailto:arshj2006@gmail.com">Email</a>
+  <button class="sound" id="soundBtn" aria-pressed="false" aria-label="Sound" hidden>
+    <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span class="sound-label">SOUND: OFF</span>
+  </button>
+  <i class="sheet-prog" id="sheetProg" aria-hidden="true"></i>
+</header>
+<canvas id="leds" aria-hidden="true"></canvas>
+<main id="ravePage">
+<section id="rave" data-sheet="DWG 004 · Rave Mode" class="pin dark" data-chapters="The cabin|The cover|The drop|The freeze" data-stops="0 .3 .64 .94" style="--h:400vh">
+  <div class="sticky">
+    <canvas id="car" aria-label="A car cabin at night, lit in the colours of the album that's playing"></canvas>
+    <canvas id="raveFlow" aria-hidden="true"></canvas>
+    <div id="raveEdge" aria-hidden="true"></div>
+    <figure id="raveCover" aria-live="polite">
+      <img alt="" width="600" height="600">
+      <figcaption><b></b><span></span></figcaption>
+    </figure>
+    <p class="car-cap car-cap-sm" id="carCapW" aria-live="polite"></p>
+    <button class="rave-sound" id="raveSound" type="button"><span aria-hidden="true">▶</span> Turn sound on</button>
+    <div class="rave-inner">
+      <header class="sheet-head on-dark">
+        <span class="dwg">DWG 004</span>
+        <h3 role="heading" aria-level="1">Rave Mode</h3>
+        <p class="sheet-lead">A Windows app that listens to your PC and plays the song on real LED strips, in the album's colours. I wrote the light engine in Python. This car is a concept. Today it runs on my desk.</p>
+        <p class="rv-go"><button type="button" class="rv-btn" id="rvSkip">Try your own song ↓</button><a class="rv-btn" href="https://drive.google.com/drive/folders/1nj2Y85VmDmHyBLojrzciqGqGfaEA986O?usp=sharing" target="_blank" rel="noopener">Watch the demos ↗</a><a class="rv-btn" href="https://github.com/arshhjain/RAVE-MODE" target="_blank" rel="noopener">GitHub ↗</a></p>
+      </header>
+      <div class="rm-hidden" aria-hidden="true" inert>
+        <div class="car-player" id="rmWindow">
+            <div class="rm-fluid" aria-hidden="true"><canvas id="fluid"></canvas></div>
+            <div class="rm-cover" id="pCover">
+              <img class="rm-art" id="pCoverImg" alt="">
+              <img class="rm-art rm-art-next" id="pCoverNext" alt="">
+            </div>
+            <div class="rm-title-wrap">
+              <b id="pTitle">Sound is off</b>
+              <span id="pArtist">Flip the switch</span>
+            </div>
+            <div class="rm-transport-mini">
+              <button class="rm-skip" id="pPrev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="2.4" height="14" rx=".7"/><path d="M19 6.1v11.8a.7.7 0 0 1-1.07.6L9.1 12.6a.7.7 0 0 1 0-1.2l8.83-5.9a.7.7 0 0 1 1.07.6z"/></svg></button>
+              <button class="rm-skip rm-main-btn" id="pToggle" aria-label="Play"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7.5 5.3v13.4a.8.8 0 0 0 1.22.68l10.4-6.7a.8.8 0 0 0 0-1.36L8.72 4.62A.8.8 0 0 0 7.5 5.3z"/></svg></button>
+              <button class="rm-skip" id="pNext" aria-label="Next track"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="16.6" y="5" width="2.4" height="14" rx=".7"/><path d="M5 6.1v11.8a.7.7 0 0 0 1.07.6l8.83-5.9a.7.7 0 0 0 0-1.2L6.07 5.5A.7.7 0 0 0 5 6.1z"/></svg></button>
+            </div>
+            <div class="rm-hidden">
+              <label><input type="checkbox" id="pPlay" aria-label="Sound on"> Sound</label>
+              <input type="range" id="vibe" min="0" max="3" step="1" value="2" aria-label="Palette cone, cozy to rave"><span id="vibeName">Accurate</span>
+              <i><b id="mBass"></b></i><i><b id="mTreb"></b></i>
+            </div>
+          </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="beat" data-sheet="DWG 004 · Rave Mode" class="pin dark rv-beat" data-chapters="It listens|It finds the hit|The colours|The shape|Over Wi-Fi|The debugger" style="--h:560vh" aria-label="One beat, followed through the engine">
+  <div class="sticky">
+    <p class="rv-name"><span class="dwg">DWG 004</span><b>Rave Mode</b></p>
+    <div class="rv-steps" id="rvSteps">
+      <article data-k="hear"><h4>It listens.</h4><p>Rave Mode hears whatever the PC is playing, straight from Windows. No cable, no plugin. The sound arrives in slices about 5 milliseconds long.</p><small>WASAPI loopback · 48 kHz · 256 samples a slice</small></article>
+      <article data-k="split"><h4>It finds the hit.</h4><p>Bass has to beat its own recent average. Treble has to jump within about 10 milliseconds. Steady hum and hiss stay dark.</p><small>FFT in NumPy · bass under 250 Hz · treble over 2.2 kHz · V3 engine, in development</small></article>
+      <article data-k="colour"><h4>The cover picks the colours.</h4><p>The strongest colour drives the bass. Treble takes a neighbouring hue, from the cover if it has one. The resting glow sits between the two.</p><small>Windows media session · Pillow · HSV</small></article>
+      <article data-k="paint"><h4>The beat becomes a shape.</h4><p>Bass swells from the middle of each strip. Treble flashes towards the ends. The harder the hit, the brighter it gets, and big hits spread wider.</p><small>Gaussian blooms · one set per strip</small></article>
+      <article data-k="send"><h4>It leaves over Wi-Fi.</h4><p>Every LED's colour goes out in one small packet, up to 50 times a second, to a small controller wired to the strip. 197 LEDs is just my setup.</p><small>UDP · WLED on the controller · 2 bytes + 3 per LED</small></article>
+      <article data-k="debug"><h4>I built a debugger for it.</h4><p>It plots what the engine does to each slice of sound. Version 3 flashes only on a sudden attack, so steady hiss stays dark. Switch versions to compare.</p><small>From my developer tools for V3, which is still in development</small></article>
+    </div>
+    <div class="rv-scope"><canvas id="rvScope" role="img" aria-label="What the engine sees at this moment"></canvas>
+      <div class="rv-ab" id="rvAb" role="group" aria-label="Treble engine"><button type="button" data-e="legacy" aria-pressed="false">2.2 treble</button><button type="button" data-e="v3" aria-pressed="true">V3 treble</button></div>
+    </div>
+    <div class="rv-deck">
+      <div class="rv-strip" id="rvStrip" aria-hidden="true"></div>
+      <canvas id="rvTime" tabindex="0" role="slider" aria-label="Move through the beat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="30"></canvas>
+      <div class="rv-row"><button type="button" class="rv-btn" id="rvHear"><span aria-hidden="true">▶</span> Hear this beat</button><output id="rvClock">0 ms</output><span class="rv-hint" id="rvHint">Drag to move through the beat</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="yours" data-sheet="DWG 004 · Rave Mode" class="dark rv-yours" aria-labelledby="yoursH">
+  <header><p class="rv-name"><span class="dwg">DWG 004</span><b>Rave Mode</b></p><h3 id="yoursH">Now play yours.</h3><p>Pick a song or drop in your own. I ported the engine to JavaScript, so it runs right here and your file never leaves this page.</p></header>
+  <div class="rv-room"><canvas id="rvRoom" tabindex="0" role="application" aria-label="A room lit by four LED strips. Drag the square ends of a strip to move it, or use the arrow keys to move one end of the picked strip. Hold Shift for the other end."></canvas>
+    <div class="rv-where" role="group" aria-label="Place"><button type="button" data-l="desk" aria-pressed="true">A desk</button><button type="button" data-l="car" aria-pressed="false">A car</button></div>
+    <p class="rv-tip" id="rvTip">Tap a strip to pick it, drag its ends to move it</p>
+    <button type="button" class="rv-btn rv-reset" id="rvReset" hidden>Put the strips back</button>
+  </div>
+  <div class="rv-panel">
+    <div class="rv-now"><img id="rvArt" alt="" width="64" height="64"><p><b id="rvTitle"></b><span id="rvArtist"></span></p><button type="button" class="rv-btn hot" id="rvPlay"><span aria-hidden="true">▶</span> Play</button><i class="rv-prog" aria-hidden="true"><i id="rvProg"></i></i></div>
+    <div class="rv-picks" id="rvPicks" role="group" aria-label="Songs"></div>
+    <div class="rv-own"><label class="rv-btn rv-dropbox"><b>Use my own song</b><span>Drop it here or choose a file</span><input type="file" id="rvSong" accept="audio/*,.mp3,.m4a,.flac,.wav,.ogg"></label><label class="rv-btn">Change the cover and its colours<input type="file" id="rvCover" accept="image/*"></label></div>
+    <p class="rv-status" id="rvStatus" role="status"></p>
+    <fieldset><legend>Pick an LED strip</legend><div class="rv-seg rv-two" id="rvStrips"></div></fieldset>
+    <fieldset><legend id="rvStripName">Back wall reacts to</legend><div class="rv-seg" id="rvRoles"><button type="button" data-r="both">Bass + treble</button><button type="button" data-r="bass">Bass</button><button type="button" data-r="treble">Treble</button><button type="button" data-r="off">Nothing</button></div></fieldset>
+    <fieldset><legend>How the strips work together</legend><div class="rv-seg" id="rvModes"><button type="button" data-m="independent" aria-pressed="true">Each its own</button><button type="button" data-m="overlay" aria-pressed="false">Share corners</button><button type="button" data-m="continuous" aria-pressed="false">One wave</button></div><p class="rv-note" id="rvModeNote"></p></fieldset>
+    <label class="rv-slide"><span>Floaty to snappy</span><input type="range" id="rvResp" min="0" max="1" step="0.01"></label>
+    <label class="rv-slide"><span>Glow between beats</span><input type="range" id="rvGlow" min="0.01" max="1" step="0.01"></label>
+    <p class="rv-note">Room layouts and per-strip roles come from V3, which I'm still building.</p>
+  </div>
+</section>
+
+<section id="lives" data-sheet="DWG 004 · Rave Mode" class="dark rv-lives" aria-label="Where Rave Mode lives">
+  <div><canvas id="rvDesk" role="img" aria-label="A desk lit by four LED strips"></canvas><h3>Today it lights my desk.</h3><p>I built it because album covers give songs a character, and I wanted to sit inside that. I use it almost every day.</p></div>
+  <div><canvas id="rvCar" role="img" aria-label="The same strips laid out in a car cabin"></canvas><h3>Next, it belongs in a car.</h3><p>Four strips, one cabin and whatever's on the stereo. V3 is heading there, with more than one light controller, saved profiles and a steadier glow.</p></div>
+  <p class="rv-mine"><b>I wrote</b> the beat detection, the colour picking, the light shapes, the packets, the app and the debugger. <b>I used</b> SoundCard to capture the PC's audio, NumPy for the maths, and WLED on the controller.</p>
+  <p class="rv-links"><a class="rv-btn hot" href="https://github.com/arshhjain/RAVE-MODE/releases/latest" target="_blank" rel="noopener">Get it for Windows ↗</a><a class="rv-btn" href="https://github.com/arshhjain/RAVE-MODE" target="_blank" rel="noopener">GitHub ↗</a><a class="rv-btn" href="https://drive.google.com/drive/folders/1nj2Y85VmDmHyBLojrzciqGqGfaEA986O?usp=sharing" target="_blank" rel="noopener">Watch the demos ↗</a></p>
+</section>
+
+<canvas id="rvFx" aria-hidden="true"></canvas>
+<section class="sheet-foot" data-sheet="DWG 004 · Rave Mode" aria-label="More projects">
+  <a class="sf-back" href="/#projects" data-back><small>← HOME</small>Back to the index</a>
+  <span class="sf-n">4 / 5</span>
+  <a class="sf-next" href="cad/" data-next><small>NEXT · DWG 005</small>CAD models →</a>
+</section>
+</main>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script src="js/chapters.js?v=2612251430"></script>
+<script src="js/main.js?v=2612251430"></script>
+<script src="js/pages.js?v=2612251430"></script>
+<script src="js/cursor.js?v=2612251430" defer></script>
+<script type="module">
+/* acts two to four load once the cabin has drawn, or after five seconds if it can't draw */
+let off = false; const go = () => { if (off) return; off = true; import(new URL("js/rave-page.js?v=2612251430", document.baseURI)); };
+addEventListener("cabin", go, { once: true }); setTimeout(go, 5000);
+</script>
+<script type="module" src="js/car3d.js?v=2612251430"></script>
+<i id="ready" hidden></i>
+</body>
+</html>

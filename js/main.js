@@ -54,118 +54,34 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   /* ================= pinned scenes ================= */
   const pins = [...document.querySelectorAll(".pin")];
 
-  /* hero: scrolling works from the first frame. The first scroll trips the explode detent; clicking the stack
+  /* hero: scrolling works from the first frame. The stack comes apart with the scroll; clicking the stack
      toggles it too. Nothing blocks the page and nothing starts sound. */
   const hero = document.getElementById("hero");
   const explodeBtn = document.getElementById("explodeBtn");
   const root = document.documentElement;
-  let heroLocked = false;
   let scrollAnim = null;
-  const heroSpan = () => hero.offsetHeight - window.innerHeight;
-  function unlockHero() {
-    if (!heroLocked) return;
-    heroLocked = false;
-    root.classList.remove("hero-locked");
-  }
-  let autoScrolling = false;
+  const heroSpan = () => !hero ? 0 : hero.offsetHeight - window.innerHeight;
   /* opts.dur: glide length in ms; opts.inOut: ease in AND out (a camera move), instead of a fast start */
   function scrollToY(y, opts = {}) {
     cancelAnimationFrame(scrollAnim);
-    autoScrolling = true;
     const from = window.scrollY, t0 = performance.now(), dur = reduceMotion ? 1 : (opts.dur || 1100);
     const ease = opts.inOut ? (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2) : (u) => 1 - Math.pow(1 - u, 4);
     const step = (now) => {
       const u = clamp((now - t0) / dur, 0, 1), e = ease(u);
       window.scrollTo({ top: from + (y - from) * e, behavior: "instant" });
-      if (u < 1) scrollAnim = requestAnimationFrame(step); else { autoScrolling = false; if (opts.then) opts.then(); }
+      if (u < 1) scrollAnim = requestAnimationFrame(step); else if (opts.then) opts.then();
     };
     scrollAnim = requestAnimationFrame(step);
   }
-  const stopScrollAnim = () => { cancelAnimationFrame(scrollAnim); autoScrolling = false; };
+  const stopScrollAnim = () => cancelAnimationFrame(scrollAnim);
 
-  /* ---------- detent scroll lock ----------
-     Trackpads keep firing wheel events for a second or more after the fingers lift, which would
-     carry a flick straight through several detents. When a detent trips from the user's own
-     wheel/touch input, the page is pinned at that detent's anchor for its animation, and the rest
-     of the momentum is swallowed: inertia arrives as a run of shrinking deltas, so the lock holds
-     until that run stops (a 140 ms gap) or a delta jumps up, which means a fresh swipe has started.
-     Nav links, the hero tap's auto-scroll and scrollbar drags never lock. */
-  const LOCK_MAX = 950;
-  let lastUserInput = -1e9, lockOn = false, lockUntil = 0, lockAnchor = 0, lastWheelT = 0, lastWheelAbs = 0;
-  const userDriven = () => !autoScrolling && performance.now() - lastUserInput < 350;
-  function releaseLock() { lockOn = false; }
-  function detentLock(sec, frac, ms) {
-    if (!userDriven() || reduceMotion) return;
-    const span = sec.offsetHeight - window.innerHeight;
-    lockAnchor = Math.round(sec.getBoundingClientRect().top + window.scrollY + span * clamp(frac, 0, 1));
-    /* hold only long enough to swallow the flick's momentum; the detent's animation keeps playing after release */
-    lockUntil = performance.now() + Math.min(ms, LOCK_MAX);
-    lockOn = true;
-    lastWheelAbs = Infinity;
-    window.scrollTo({ top: lockAnchor, behavior: "instant" });
-  }
-  window.__detentLock = detentLock;
-  window.addEventListener("wheel", (e) => {
-    const now = performance.now(), a = Math.abs(e.deltaY) + Math.abs(e.deltaX);
-    if (lockOn) {
-      const fresh = now - lastWheelT > 140 || a > lastWheelAbs * 1.6 + 6;
-      if (now > lockUntil && fresh) releaseLock();
-      else { e.preventDefault(); lastWheelT = now; lastWheelAbs = a; return; }
-    }
-    lastWheelT = now; lastWheelAbs = a; lastUserInput = now;
-  }, { passive: false });
-  window.addEventListener("touchmove", (e) => {
-    if (lockOn) { if (performance.now() > lockUntil) releaseLock(); else { e.preventDefault(); return; } }
-    lastUserInput = performance.now();
-  }, { passive: false });
-  window.addEventListener("touchend", () => { if (lockOn && performance.now() > lockUntil) releaseLock(); }, { passive: true });
-  window.addEventListener("scroll", () => {
-    if (lockOn && Math.abs(window.scrollY - lockAnchor) > 2) window.scrollTo({ top: lockAnchor, behavior: "instant" });
-  }, { passive: true });
-  setInterval(() => { if (lockOn && performance.now() > lockUntil && performance.now() - lastWheelT > 140) releaseLock(); }, 60);
-  /* hero wheel glide: a wheel/trackpad flick on the landing sheet never scrolls natively. The first tick hands off to
-     one smooth programmatic glide (down to the exploded view, or back up to the top), and the rest of the flick's
-     momentum is swallowed until the wheel goes quiet. Letting the flick move the page and then pinning it back to the
-     detent's anchor is what made hard scrolls jitter. Runs in the capture phase so the lock/nudge/stop handlers
-     below never see these events. */
-  let heroGlide = false, heroGlideWheelT = 0, heroGlideAbs = 0;
-  window.addEventListener("wheel", (e) => {
-    const now = performance.now(), a = Math.abs(e.deltaY);
-    if (heroGlide) {
-      const fresh = now - heroGlideWheelT > 140 || a > heroGlideAbs * 1.6 + 6;
-      if (autoScrolling || !fresh) { e.preventDefault(); e.stopImmediatePropagation(); heroGlideWheelT = now; heroGlideAbs = a; return; }
-      heroGlide = false;
-    }
-    if (heroLocked || lockOn || e.ctrlKey || Math.abs(e.deltaX) > a) return;
-    const span = heroSpan(), y = window.scrollY;
-    const down = e.deltaY > 0 && y < span * 0.5;
-    const up = e.deltaY < 0 && y > 0 && y <= span + 2;
-    if (!down && !up) return;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-    heroGlide = true; heroGlideWheelT = now; heroGlideAbs = a;
-    scrollToY(down ? span : 0, { dur: 900 });
-  }, { passive: false, capture: true });
+  window.__scrollToY = scrollToY;
   window.addEventListener("wheel", stopScrollAnim, { passive: true });
   window.addEventListener("touchstart", stopScrollAnim, { passive: true });
   function toggleHero(force) {
-    const wasLocked = heroLocked;
-    unlockHero();
-    const p = parseFloat(hero.style.getPropertyValue("--p")) || 0;
-    const open = wasLocked ? true : force !== undefined ? force : p < 0.5;
-    if (!wasLocked && force === true && p >= 0.5) return;
-    scrollToY(open ? heroSpan() : 0);
+    if (force === true && heroX >= 0.5) return;
+    scrollToY((force === undefined ? heroX < 0.5 : force) ? heroSpan() : 0, { inOut: true });
   }
-  /* trying to scroll before tapping gives the note a nudge instead */
-  const annot = hero.querySelector(".annot");
-  const nudge = () => { if (!heroLocked || !annot) return; annot.classList.remove("nudge"); void annot.offsetWidth; annot.classList.add("nudge"); };
-  window.addEventListener("wheel", (e) => { if (heroLocked) { e.preventDefault(); nudge(); } }, { passive: false });
-  window.addEventListener("touchmove", (e) => { if (heroLocked) { e.preventDefault(); nudge(); } }, { passive: false });
-  window.addEventListener("keydown", (e) => {
-    if (heroLocked && ["ArrowDown", "PageDown", "End", " "].includes(e.key) && !e.target.closest("button, a, input")) { e.preventDefault(); toggleHero(true); }
-  });
-  /* the nav and in-page links always work */
-  document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#"]'); if (a) unlockHero(); }, true);
   /* arrival: while the landing sheet is untouched (top of the page, stack not taken apart), CV and Email sit in the
      hero under the intro; the first scroll or explode hands them to the top bar. Desktop layout only (CSS). */
   /* email links: a mailto click does nothing on machines with no mail app set up (common on Windows and in Chrome),
@@ -193,6 +109,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
 
   const barNav = document.getElementById("siteNav");
   const barBtns = [...document.querySelectorAll(".topbar > .cv-btn, .topbar > .mail-btn")];
+  if (hero) {
   const setArrival = () => {
     const x = parseFloat(hero.style.getPropertyValue("--x")) || 0;
     const on = window.scrollY < 8 && x < 0.04;
@@ -222,167 +139,15 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   explodeBtn.addEventListener("click", (e) => { e.stopPropagation(); toggleHero(); });
   explodeBtn.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); toggleHero(); } });
   hero.addEventListener("click", (e) => { if (!e.target.closest("a, button")) toggleHero(true); });
+  }
 
-  const originSection = document.getElementById("origin");
-  const originTrack = document.getElementById("originTrack");
   const rave = document.getElementById("rave");
 
-  function measureTravel() {
-    originSection.style.setProperty("--travel", Math.max(0, originTrack.scrollWidth - window.innerWidth) + "px");
-  }
-  measureTravel();
-  window.addEventListener("resize", measureTravel);
-  if (document.fonts) document.fonts.ready.then(measureTravel);
-
-  /* ---------- detents ----------
-     A detent turns a scroll threshold into a switch: crossing it plays one timed animation to the
-     next state (written to --x), and scroll position never scrubs it. Each detent has a forward trip
-     point and a slightly earlier untrip point so hovering on the edge can't flicker. */
-  const easeIO = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
-  const detents = [];
-  function makeDetent(el, opts) {
-    /* prop: the custom property the detent writes (default --x). A sheet whose own CSS never reads it can use a
-       registered, non-inheriting property (see @property --f1x) so each frame restyles one element, not the subtree. */
-    const d = { el, prop: "--x", ...opts, idx: 0, from: 0, to: 0, t0: 0, x: 0, init: false };
-    detents.push(d);
-    return d;
-  }
-  function setDetent(d, idx, now) {
-    const to = d.value(idx);
-    if (!d.init) { d.idx = idx; d.x = d.from = d.to = to; d.init = true; d.el.style.setProperty(d.prop, to.toFixed(4)); return; }
-    if (idx === d.idx && to === d.to) return;
-    /* a user gesture moves one detent at a time, and the page is caught at that detent */
-    if (userDriven() && Math.abs(idx - d.idx) > 1) idx = d.idx + Math.sign(idx - d.idx);
-    if (idx !== d.idx && d.anchor) detentLock(d.el, d.anchor(idx, idx > d.idx), d.dur);
-    const toC = d.value(idx);
-    d.idx = idx; d.from = d.x; d.to = toC; d.t0 = now;
-    if (!detentRaf) detentRaf = requestAnimationFrame(tickDetents);
-  }
-  let detentRaf = 0;
-  function tickDetents(now) {
-    detentRaf = 0;
-    let moving = false;
-    for (const d of detents) {
-      if (d.x === d.to) continue;
-      const u = reduceMotion ? 1 : clamp((now - d.t0) / d.dur, 0, 1);
-      d.x = u >= 1 ? d.to : d.from + (d.to - d.from) * easeIO(u);
-      d.el.style.setProperty(d.prop, d.x.toFixed(4));
-      if (u < 1) moving = true;
-    }
-    if (moving) detentRaf = requestAnimationFrame(tickDetents);
-  }
-
-  /* hero: collapsed ↔ exploded */
-  const heroDetent = makeDetent(hero, { dur: 1100, value: (i) => i, anchor: (i) => i, pick: (p, cur) => (cur === 0 ? (p >= 0.12 ? 1 : 0) : (p < 0.07 ? 0 : 1)) });
-
-  /* index carousel: the track follows the scroll continuously (no stops, no scroll lock, so the page's momentum
-     carries straight through), eased a little so it glides rather than tracks 1:1. The first and last 6% of the
-     pin hold the ends still. A dimension line under the cards shows where you are and that scrolling moves it. */
-  const originCards = [...originTrack.querySelectorAll(".o-card")];
-  const oLine = document.getElementById("oLine"), oCount = document.getElementById("oCount");
-  const O_IN = 0.06, O_SPAN = 0.88;
-  let originStops = [0], rulerStops = [0, 1];
-  function measureStops() {
-    const travel = Math.max(1, originTrack.scrollWidth - window.innerWidth);
-    /* where each card sits centred, as a fraction of the track's travel */
-    originStops = originCards.map((c) => clamp((c.offsetLeft - (window.innerWidth - c.offsetWidth) / 2) / travel, 0, 1));
-    /* strictly increasing version for the ruler: ends pinned to 0 and 1, cards that can't centre spread between */
-    const n = originStops.length - 1;
-    rulerStops = originStops.map((v, i) => (i === 0 ? 0 : i === n ? 1 : v));
-    for (let i = 1; i < n; i++) rulerStops[i] = Math.max(rulerStops[i], rulerStops[i - 1] + 0.02);
-    for (let i = n - 1; i > 0; i--) rulerStops[i] = Math.min(rulerStops[i], rulerStops[i + 1] - 0.02);
-    if (oLine) {
-      oLine.querySelectorAll(".o-tick").forEach((t) => t.remove());
-      originCards.forEach((c, i) => {
-        const t = document.createElement("i");
-        t.className = "o-tick";
-        t.style.left = `${((i / Math.max(1, originCards.length - 1)) * 100).toFixed(2)}%`;
-        t.dataset.n = String(i + 1).padStart(3, "0");
-        oLine.appendChild(t);
-      });
-    }
-  }
-  let oX = 0, oT = 0, oRaf = 0, oLast = 0, oShown = -1;
-  function originTarget() {
-    const p = parseFloat(originSection.style.getPropertyValue("--p")) || 0;
-    return clamp((p - O_IN) / O_SPAN, 0, 1);
-  }
-  function originTick(now) {
-    oRaf = 0;
-    const dt = oLast ? Math.min(0.05, (now - oLast) / 1000) : 0.016;
-    oLast = now;
-    oX += (oT - oX) * (reduceMotion ? 1 : 1 - Math.exp(-dt * 11));
-    if (Math.abs(oT - oX) < 0.0004) oX = oT;
-    originSection.style.setProperty("--x", oX.toFixed(4));
-    /* the ruler runs card to card: piecewise-linear between the points where each card is centred */
-    const st = rulerStops, n1 = st.length - 1;
-    let rul = 1;
-    for (let i = 1; i <= n1; i++) if (oX <= st[i]) { rul = (i - 1 + (oX - st[i - 1]) / Math.max(1e-6, st[i] - st[i - 1])) / n1; break; }
-    originSection.style.setProperty("--oi", rul.toFixed(4));
-    const k = Math.round(rul * n1);
-    if (k !== oShown && oCount) { oShown = k; oCount.textContent = String(k + 1); }
-    if (oX !== oT) oRaf = requestAnimationFrame(originTick); else oLast = 0;
-  }
-  function originFollow() {
-    const t = originTarget();
-    if (t === oT && oX === oT) return;
-    oT = t;
-    if (!oRaf) oRaf = requestAnimationFrame(originTick);
-  }
-  window.addEventListener("resize", measureStops);
-  if (document.fonts) document.fonts.ready.then(measureStops);
-  measureStops();
-
-  /* the carousel also takes sideways input, and stays tied to the page: a sideways swipe over the cards (trackpad,
-     shift+wheel, or a finger on a phone) scrolls the page to the next card's stop, so the vertical position and the
-     card in view always agree. One card per gesture; the swipe's trailing momentum is swallowed. */
-  function stepOrigin(dir) {
-    let k = 0, best = 9;
-    originStops.forEach((v, i) => { const d = Math.abs(v - oT); if (d < best) { best = d; k = i; } });
-    const i = clamp(k + dir, 0, originStops.length - 1);
-    const top = originSection.getBoundingClientRect().top + window.scrollY;
-    scrollToY(top + (originSection.offsetHeight - window.innerHeight) * (O_IN + originStops[i] * O_SPAN), { dur: 700 });
-  }
-  let hAcc = 0, hLastT = 0, hFired = false;
-  document.addEventListener("wheel", (e) => {
-    if (!(e.target instanceof Element) || !e.target.closest("#originTrack")) return;
-    let dx = e.deltaX, dy = e.deltaY;
-    if (e.shiftKey && !dx) { dx = dy; dy = 0; }
-    if (Math.abs(dx) <= Math.abs(dy)) return;
-    /* a sideways gesture: keep it away from the page's own wheel handling and the browser's back-swipe */
-    e.preventDefault();
-    e.stopPropagation();
-    const now = performance.now();
-    if (now - hLastT > 180) { hAcc = 0; hFired = false; }
-    hLastT = now;
-    hAcc += dx;
-    if (!hFired && Math.abs(hAcc) > 40) { hFired = true; stepOrigin(Math.sign(hAcc)); }
-  }, { capture: true, passive: false });
-  let tX = 0, tY = 0, tArmed = false;
-  originTrack.addEventListener("touchstart", (e) => { tX = e.touches[0].clientX; tY = e.touches[0].clientY; tArmed = true; }, { passive: true });
-  originTrack.addEventListener("touchmove", (e) => {
-    if (!tArmed) return;
-    const dx = e.touches[0].clientX - tX, dy = e.touches[0].clientY - tY;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) { tArmed = false; stepOrigin(dx < 0 ? 1 : -1); }
-    else if (Math.abs(dy) > 40) tArmed = false;
-  }, { passive: true });
-
-  /* DWG 003: four reel stops (Monaco → Hungaroring → Spa → Las Vegas), then the ranking. js/f1.js reads --f1x */
-  const f1Sec = document.getElementById("f1");
-  if (f1Sec) {
-    const F1_TRIP = [0.14, 0.33, 0.52, 0.72], F1_BACK = 0.03;
-    makeDetent(f1Sec, {
-      prop: "--f1x",
-      dur: 1300, value: (i) => i,
-      anchor: (i, fwd) => (fwd ? F1_TRIP[i - 1] + 0.005 : F1_TRIP[i] - F1_BACK - 0.005),
-      pick: (p, cur) => {
-        let i = cur;
-        while (i < F1_TRIP.length && p >= F1_TRIP[i]) i++;
-        while (i > 0 && p < F1_TRIP[i - 1] - F1_BACK) i--;
-        return i;
-      }
-    });
-  }
+  /* hero: the stack comes apart under the scroll (js/chapters.js), 0 together, 1 apart */
+  let heroX = 0;
+  if (hero) window.__chapters.on(hero, (q) => {
+    heroX = q; hero.style.setProperty("--x", q.toFixed(4)); explodeBtn.setAttribute("aria-pressed", String(q > 0.5));
+  });
 
   /* ---------- wayfinding: current sheet in the top bar, progress through it, matching nav item ---------- */
   const sheetEls = [...document.querySelectorAll("[data-sheet]")];
@@ -396,7 +161,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     for (const el of sheetEls) if (el.getBoundingClientRect().top <= mid) cur = el;
     const r = cur.getBoundingClientRect();
     const span = Math.max(1, r.height - vh);
-    const prog = r.height > vh ? clamp(-r.top / span, 0, 1) : clamp((mid - r.top) / Math.max(1, r.height), 0, 1);
+    const prog = cur.classList.contains("sheet-foot") ? 1 : r.height > vh ? clamp(-r.top / span, 0, 1) : clamp((mid - r.top) / Math.max(1, r.height), 0, 1);
     sheetProg.style.transform = `scaleX(${prog.toFixed(4)})`;
     if (cur === lastSheet) return;
     lastSheet = cur;
@@ -404,77 +169,6 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     for (const a of navLinks) {
       if (a.dataset.for.split(" ").includes(cur.id)) a.setAttribute("aria-current", "true");
       else a.removeAttribute("aria-current");
-    }
-  }
-
-  /* ---------- sheet steppers: up/down buttons that jump a project sheet to its previous/next state ----------
-     Each stop sits just past a detent's trip point (or inside a caption band), so a click lands on a settled state
-     and the sheet's own timed animation plays exactly as if the visitor had scrolled there. Past the last state,
-     "next" goes on to the following sheet; before the first, "previous" goes back to the one above. */
-  const STEP_STOPS = {
-    lecturelens: [0.03, 0.23, 0.53, 0.82],
-    turbine: [0.03, 0.15, 0.37, 0.59, 0.82],
-    f1: [0.03, 0.17, 0.36, 0.55, 0.76],
-    rave: [0.04, 0.1, 0.23, 0.33, 0.49, 0.59],
-    cad: [0.03, 0.25, 0.6]
-  };
-  const stepSections = [];
-  const pinSpan = (sec) => Math.max(1, sec.offsetHeight - window.innerHeight);
-  const pinTop = (sec) => sec.getBoundingClientRect().top + window.scrollY;
-  const pinProg = (sec) => clamp((window.scrollY - pinTop(sec)) / pinSpan(sec), 0, 1);
-  const stopIndex = (stops, p) => { let i = 0; for (let k = 0; k < stops.length; k++) if (p >= stops[k] - 0.012) i = k; return i; };
-  for (const [id, stops] of Object.entries(STEP_STOPS)) {
-    const sec = document.getElementById(id);
-    const sticky = sec && sec.querySelector(".sticky");
-    if (!sticky) continue;
-    const name = (sec.dataset.sheet || id).split("·").pop().trim();
-    const box = document.createElement("div");
-    box.className = "stepper";
-    box.setAttribute("role", "group");
-    box.setAttribute("aria-label", `${name}: step through the animation`);
-    box.innerHTML =
-      `<button type="button" class="step-btn" data-dir="-1" aria-label="Previous state">` +
-        `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 8 L6 4 L10 8"/></svg></button>` +
-      `<span class="step-count" aria-live="polite"><b>1</b> / ${stops.length}</span>` +
-      `<button type="button" class="step-btn" data-dir="1" aria-label="Next state">` +
-        `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4 L6 8 L10 4"/></svg></button>`;
-    sticky.appendChild(box);
-    const entry = { sec, stops, count: box.querySelector(".step-count b"), last: -1 };
-    stepSections.push(entry);
-    box.addEventListener("click", (e) => {
-      const btn = e.target.closest(".step-btn");
-      if (!btn) return;
-      const dir = +btn.dataset.dir, p = pinProg(sec), i = stopIndex(stops, p);
-      const glide = {};
-      /* leaving Rave Mode: step onto the climb-out trip point, let the camera finish getting out of the car
-         (its own 3.4 s animation), then carry on into the next sheet */
-      if (id === "rave" && dir > 0 && stops[i + 1] === undefined) {
-        const after = sec.nextElementSibling;
-        scrollToY(pinTop(sec) + 0.8 * pinSpan(sec), { then: () => setTimeout(() => after && scrollToY(pinTop(after)), 3500) });
-        return;
-      }
-      if (dir > 0) {
-        const next = stops[i + 1];
-        if (next !== undefined) scrollToY(pinTop(sec) + next * pinSpan(sec), glide);
-        else { const after = sec.nextElementSibling; if (after) scrollToY(pinTop(after)); }
-      } else {
-        /* part-way past a state: go back to it; sitting on it: go to the one before */
-        const prev = p > stops[i] + 0.03 ? stops[i] : stops[i - 1];
-        if (prev !== undefined) scrollToY(pinTop(sec) + prev * pinSpan(sec), glide);
-        else {
-          let before = sec.previousElementSibling;
-          while (before && !before.matches("section")) before = before.previousElementSibling;
-          if (before) scrollToY(pinTop(before));
-        }
-      }
-    });
-  }
-  function updateSteppers() {
-    for (const s of stepSections) {
-      const r = s.sec.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > window.innerHeight) continue;
-      const i = stopIndex(s.stops, pinProg(s.sec));
-      if (i !== s.last) { s.last = i; s.count.textContent = String(i + 1); }
     }
   }
 
@@ -489,7 +183,6 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   let lastDk = -1;
   function updatePins() {
     updateSheet();
-    updateSteppers();
     const vh = window.innerHeight;
     for (const s of pins) {
       const r = s.getBoundingClientRect();
@@ -498,18 +191,20 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
       /* only write when it changed: an identical write still costs a style pass on the whole pinned subtree */
       if (s._p !== v) { s._p = v; s.style.setProperty("--p", v); }
     }
-    const now = performance.now();
-    for (const d of detents) setDetent(d, d.pick(parseFloat(d.el.style.getPropertyValue("--p")) || 0, d.idx), now);
-    originFollow();
-    explodeBtn.setAttribute("aria-pressed", String(heroDetent.idx === 1));
-    const rr = rave.getBoundingClientRect();
-    /* --dk: paper → night as Rave Mode arrives, night → paper as it leaves */
-    const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-    const dk = Math.min(sm(vh * 0.95, vh * 0.15, rr.top), sm(-vh * 0.05, vh * 0.8, rr.bottom));
-    if (Math.abs(dk - lastDk) > 0.002 || (dk === 0) !== (lastDk === 0) || (dk === 1) !== (lastDk === 1)) {
-      document.documentElement.style.setProperty("--dk", dk.toFixed(3));
-      lastDk = dk;
-    }
+    /* Rave Mode has its own page now, dark from edge to edge (--dk is set on its <html>) */
+    lastDk = rave ? 1 : 0;
+  }
+
+  if (!rave) {
+    let key0 = "", idle = 0;
+    const loop = () => {
+      const key = window.scrollY + "|" + window.innerHeight + "|" + window.innerWidth;
+      if (key !== key0 || ++idle > 30) { key0 = key; idle = 0; updatePins(); }
+      requestAnimationFrame(loop);
+    };
+    updatePins();
+    requestAnimationFrame(loop);
+    return;
   }
 
   /* ================= Rave Mode engine (browser port of main.py) =================
@@ -934,27 +629,38 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
      Header: "RMV1", fps u16, LED count u16, frame count u32; then zlib-deflated frames of
      [r,g,b × n][bass, treble][palette 3×rgb], all uint8. Played back locked to the audio clock. */
   let native = null;
-  async function loadNative(src) {
-    native = null;
-    if (!("DecompressionStream" in window)) return;
+  async function readFrames(src) {
+    if (!("DecompressionStream" in window)) return null;
     try {
       const res = await fetch(src.replace(/\.mp3$/, ".rmv"));
-      if (!res.ok) return;
+      if (!res.ok) return null;
       const buf = new Uint8Array(await res.arrayBuffer());
       const dv = new DataView(buf.buffer);
-      if (String.fromCharCode(...buf.subarray(0, 4)) !== "RMV1") return;
+      if (String.fromCharCode(...buf.subarray(0, 4)) !== "RMV1") return null;
       const fps = dv.getUint16(4, true), n = dv.getUint16(6, true), total = dv.getUint32(8, true);
       const stream = new Blob([buf.subarray(12)]).stream().pipeThrough(new DecompressionStream("deflate"));
       const data = new Uint8Array(await new Response(stream).arrayBuffer());
-      if (audio.src.endsWith(src.replace(/^.*\//, ""))) native = { src, fps, n, total, rec: n * 3 + 11, data };
-    } catch (err) { native = null; }
+      return { src, fps, n, total, rec: n * 3 + 11, data };
+    } catch (err) { return null; }
   }
-  function applyNative() {
-    if (!native || native.n !== CFG.n) return false;
-    const k = Math.min(native.total - 1, Math.max(0, Math.floor(audio.currentTime * native.fps)));
-    const o = k * native.rec, d = native.data;
-    for (let i = 0; i < native.n; i++) { engine.rs[i] = d[o + i * 3]; engine.gs[i] = d[o + i * 3 + 1]; engine.bs[i] = d[o + i * 3 + 2]; }
-    const q = o + native.n * 3;
+  async function loadNative(src) {
+    native = null;
+    const got = await readFrames(src);
+    if (got && audio.src.endsWith(src.replace(/^.*\//, ""))) native = got;
+  }
+  /* the home page's preview plays the same recordings on a silent clock: the lights without the song */
+  let ghost = null;
+  async function ghostPlay(i) {
+    const t = PLAYLIST[i], g = ghost = { i, t: t.drop, frames: null };
+    const got = await readFrames(t.src);
+    if (ghost === g) g.frames = got;
+  }
+  function applyNative(rec, at) {
+    if (!rec || rec.n !== CFG.n) return false;
+    const k = Math.min(rec.total - 1, Math.max(0, Math.floor(at * rec.fps)));
+    const o = k * rec.rec, d = rec.data;
+    for (let i = 0; i < rec.n; i++) { engine.rs[i] = d[o + i * 3]; engine.gs[i] = d[o + i * 3 + 1]; engine.bs[i] = d[o + i * 3 + 2]; }
+    const q = o + rec.n * 3;
     engine.liveBass = d[q] / 255; engine.liveTreble = d[q + 1] / 255;
     engine.cur = [[d[q + 2], d[q + 3], d[q + 4]], [d[q + 5], d[q + 6], d[q + 7]], [d[q + 8], d[q + 9], d[q + 10]]];
     return true;
@@ -1012,9 +718,12 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   let coverSrc = "";
   window.__rave = {
     engine, fluid: fluidEl,
-    get title() { return started ? pTitle.textContent : ""; },
-    get artist() { return started ? pArtist.textContent : ""; },
-    get coverSrc() { return coverSrc; },
+    get title() { return ghost ? PLAYLIST[ghost.i].title : started ? pTitle.textContent : ""; },
+    get artist() { return ghost ? PLAYLIST[ghost.i].artist : started ? pArtist.textContent : ""; },
+    get coverSrc() { return ghost ? PLAYLIST[ghost.i].cover : coverSrc; },
+    get lit() { return soundOn || !!(ghost && ghost.frames); },
+    get ghost() { return !!ghost; },
+    ghostPlay, ghostStop: () => { ghost = null; },
     get on() { return soundOn; },
     progress: () => (audio.duration ? audio.currentTime / audio.duration : 0)
   };
@@ -1036,7 +745,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     /* the engine hears the raw signal; the visitor hears it through distance */
     src.connect(lpf).connect(gainNode).connect(ctx.destination);
     try {
-      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2611301534");
+      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2612251430");
       worklet = new AudioWorkletNode(ctx, "rave-engine", {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
         processorOptions: { cfg: { ...CFG, palette: engine.target } }
@@ -1106,7 +815,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   pToggle.addEventListener("click", () => window.__rave.toggle());
   pPrev.addEventListener("click", prevTrack);
   window.__rave.next = () => { if (!started) setSound(true); else nextTrack(); };
-  window.__rave.time = () => [audio.currentTime || 0, audio.duration || 0];
+  window.__rave.time = () => (ghost && ghost.frames ? [ghost.t, ghost.frames.total / ghost.frames.fps] : [audio.currentTime || 0, audio.duration || 0]);
   /* the cabin picks albums itself: load a given track, start it at a given second */
   window.__rave.tracks = PLAYLIST;
   Object.defineProperty(window.__rave, "index", { get: () => curIndex });
@@ -1150,7 +859,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
          the other half across the morph back to paper; silent exactly when --dk reaches 0 */
       const cp = window.__carShown === undefined ? 0 : window.__carShown;
       const inCar = ease(0.84, 1.0, cp);
-      const morph = r.bottom >= vh ? 0 : 1 - Math.max(0, lastDk);
+      const morph = r.bottom >= vh ? 0 : 1 - Math.max(0, r.bottom) / vh;
       const e = Math.min(1, 0.5 * inCar + 0.5 * morph);
       gain = Math.pow(1 - e, 1.7);
       cutoff = 20000 * Math.pow(220 / 20000, Math.pow(e, 0.75));
@@ -1165,7 +874,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
 
   /* ================= main loop ================= */
   let raveVisible = false;
-  new IntersectionObserver((e) => { raveVisible = e[0].isIntersecting; }, { rootMargin: "40% 0px" }).observe(rave);
+  new IntersectionObserver((e) => { raveVisible = e.at(-1).isIntersecting; }, { rootMargin: "40% 0px" }).observe(rave);
 
   let lastPinKey = "", pinIdle = 0, lastLedOp = "";
   function frame(now) {
@@ -1178,14 +887,17 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     const key = window.scrollY + "|" + window.innerHeight + "|" + window.innerWidth;
     if (key !== lastPinKey || ++pinIdle > 30) { lastPinKey = key; pinIdle = 0; updatePins(); }
     if (soundOn) updateSpatial();
+    if (soundOn) ghost = null;
+    if (window.__pv && !window.__pv.on && window.__pv.k === 1) { requestAnimationFrame(frame); return; }
     if (raveVisible || soundOn) {
-      const usedNative = soundOn && applyNative();
+      if (ghost && ghost.frames && !(window.__pv && window.__pv.reduce)) { ghost.t += dt; if (ghost.t > ghost.frames.total / ghost.frames.fps - 0.1) ghost.t = PLAYLIST[ghost.i].drop; }
+      const usedNative = ghost ? applyNative(ghost.frames, ghost.t) : soundOn && applyNative(native, audio.currentTime);
       if (!usedNative && !(soundOn && worklet)) engineStep(soundOn && analyser ? analyser : null);
       if (raveVisible) {
         const rr = rave.getBoundingClientRect();
         const span = rr.height - window.innerHeight;
         if (!window.__carActive) drawLeds(rr, window.innerHeight, span > 0 ? clamp(-rr.top / span, 0, 1) : 0);
-        drawFluid(dt);
+        if (!window.__pv || window.__pv.k < 0.5) drawFluid(dt);
       }
       mBass.style.width = (engine.liveBass * 100).toFixed(1) + "%";
       mTreb.style.width = (engine.liveTreble * 100).toFixed(1) + "%";

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1 Augury, taken apart — Arsh Jain</title>
+<meta name="description" content="Detail drawing set for F1 Augury: what counts as a pass, the races FastF1 quietly substituted, why the first version measured pit stops, and a layout-only model tested on circuits it never saw.">
+<style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<meta name="theme-color" content="#ebe7dc">
+<link rel="canonical" href="https://arshhjain.github.io/f1/geek/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Arsh Jain">
+<meta property="og:title" content="F1 Augury, taken apart — Arsh Jain">
+<meta property="og:description" content="Detail drawing set for F1 Augury: what counts as a pass, the races FastF1 quietly substituted, why the first version measured pit stops, and a layout-only model tested on circuits it never saw.">
+<meta property="og:url" content="https://arshhjain.github.io/f1/geek/">
+<meta property="og:image" content="https://arshhjain.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Arsh Jain — portfolio drawn as an engineering sheet">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="F1 Augury, taken apart — Arsh Jain">
+<meta name="twitter:description" content="Detail drawing set for F1 Augury: what counts as a pass, the races FastF1 quietly substituted, why the first version measured pit stops, and a layout-only model tested on circuits it never saw.">
+<meta name="twitter:image" content="https://arshhjain.github.io/assets/og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../css/style.css?v=2612251430">
+<link rel="stylesheet" href="../../css/pages.css?v=2612251430">
+<link rel="stylesheet" href="../../lecturelens/geek.css?v=2612251430">
+<link rel="stylesheet" href="../fgeek.css?v=2612251430">
+<link rel="stylesheet" href="../../css/deep.css?v=2612251430">
+</head>
+<body class="geek">
+<a class="skip" href="#s0">Skip to the first sheet</a>
+
+<header class="topbar">
+  <a class="mark" href="../">← Back to the project<span>/DWG 003 DETAIL SET</span></a>
+  <nav>
+    <a href="#s1">A pass</a>
+    <a href="#s2">Fake races</a>
+    <a href="#s3">Pit stops</a>
+    <a href="#s4">Model</a>
+    <a href="#s5">Limits</a>
+  </nav>
+</header>
+
+<main>
+
+<!-- ============ COVER ============ -->
+<section class="cover">
+
+    <div class="cover-copy">
+      <h1 class="cover-h">F1 Augury, taken apart</h1>
+      <p>What counts as a pass, which races were never real, and how much of a good race the track can explain.</p>
+    </div>
+    <ol class="dreg" aria-label="Drawing register">
+      <li class="reg-head"><span>SHEET</span><span>TITLE</span><span>ANSWERS</span></li>
+      <li><a href="#s0"><span>003.0</span><span>Why</span><span>Which tracks actually race?</span></a></li>
+      <li><a href="#s1"><span>003.1</span><span>A pass</span><span>What gets counted, lap by lap</span></a></li>
+      <li><a href="#s2"><span>003.2</span><span>Fake races</span><span>Did that race even happen?</span></a></li>
+      <li><a href="#s3"><span>003.3</span><span>Pit stops</span><span>What was V1 really measuring?</span></a></li>
+      <li><a href="#s4"><span>003.4</span><span>The model</span><span>How much does layout explain?</span></a></li>
+      <li><a href="#s5"><span>003.5</span><span>Limits</span><span>What it can't say</span></a></li>
+      <li><a href="#sR"><span>003.R</span><span>Revisions</span><span>V1 → V3, and what's next</span></a></li>
+    </ol>
+</section>
+
+<!-- ============ 003.0 WHY ============ -->
+<article class="sheet" id="s0" data-reveal>
+  <header class="sheet-head">
+    <span class="dwg">DWG 003.0</span>
+    <h3 role="heading" aria-level="2">Why</h3>
+    <span class="tag">FastF1 · 2018–2024 · 131 races · 28 circuits</span>
+  </header>
+  <div class="sheet-body">
+    <div class="copy">
+      <p class="big">Everyone knows Monaco is a procession and Bahrain usually isn't. I wanted to know how much of that is the track itself.</p>
+      <p>Two questions: which circuits actually produce on-track racing, and can you tell from the layout alone, before a race has ever been run there?</p>
+      <p>The second question is the useful one. Circuit designers and organisers argue about straights, DRS zones and street layouts all the time; a model that ranks circuits it has never seen would say which of those things matter.</p>
+    </div>
+    <figure class="fig">
+      <figcaption class="fig-cap">FIG 003.0-A — REQUIREMENTS → SHEETS</figcaption>
+      <ol class="reqs">
+        <li><b>REQ-01</b><span>Count passes, not position changes.</span><a href="#s1">003.1</a></li>
+        <li><b>REQ-02</b><span>Only count races that actually happened at that track.</span><a href="#s2">003.2</a></li>
+        <li><b>REQ-03</b><span>Make sure the count isn't secretly measuring something else.</span><a href="#s3">003.3</a></li>
+        <li><b>REQ-04</b><span>Test on circuits the model has never seen.</span><a href="#s4">003.4</a></li>
+        <li><b>REQ-05</b><span>Say how much a track can explain at all.</span><a href="#s5">003.5</a></li>
+      </ol>
+    </figure>
+  </div>
+</article>
+
+<!-- ============ 003.1 A PASS ============ -->
+<article class="sheet" id="s1" data-reveal>
+  <header class="sheet-head">
+    <span class="dwg">DWG 003.1</span>
+    <h3 role="heading" aria-level="2">A pass</h3>
+    <span class="tag">REQ-01 · running order at the end of every lap</span>
+  </header>
+  <div class="sheet-body single">
+    <div class="copy narrow">
+      <p class="big">A pass is two cars swapping places between one lap and the next, on track.</p>
+      <p>FastF1 gives the running order at the end of every lap. V1 summed every place gained and halved it. That also counts a car rejoining from the pits behind you, a rival pitting in front of you, and everyone moving up one when someone retires.</p>
+      <p>V2 looks at pairs instead. A pair counts when their order flips from lap <i>n−1</i> to lap <i>n</i>, neither car pitted on either lap, and the track was green on both (no safety car, VSC or red flag). A retirement never counts, because the retired car has no position to swap.</p>
+    </div>
+    <figure class="fig fig-wide">
+      <figcaption class="fig-cap">FIG 003.1-A — LAP CHART · <span id="lcRaces"></span> · <button class="chip on" id="lcV2">V2 · PASSES</button><button class="chip" id="lcV1">V1 · POSITION GAINS</button><span class="try">PICK A RACE · FLIP · HOVER A LINE</span></figcaption>
+      <div class="lc-wrap"><svg id="lc" viewBox="0 0 1000 420" role="img" aria-label="Lap chart with counted overtakes marked"></svg></div>
+      <div class="lc-read" aria-live="polite">
+        <p><span>COUNTED</span><b id="lcN">—</b></p>
+        <p><span>V1 SAID</span><b id="lcV1n">—</b></p>
+        <p><span>V2 SAYS</span><b id="lcV2n">—</b></p>
+        <p><span>PIT STOPS</span><b id="lcStops">—</b></p>
+        <p class="lc-key"><i class="k-pit"></i>pit lap <i class="k-sc"></i>safety car / VSC <i class="k-ev"></i>counted</p>
+      </div>
+    </figure>
+    <figure class="fig fig-wide" id="f1" style="--f1x:0">
+      <figcaption class="fig-cap">FIG 003.1-B — FOUR RACES, REPLAYED · <button class="chip on" data-race aria-pressed="true">MONACO 2024</button><button class="chip" data-race aria-pressed="false">HUNGARORING 2020</button><button class="chip" data-race aria-pressed="false">SPA 2022</button><button class="chip" data-race aria-pressed="false">LAS VEGAS 2023</button><span class="try">DRAG THE CHART TO REPLAY A LAP</span></figcaption>
+      <script type="application/json" id="f1Stops">[{"name": "Monaco", "avg": 6.8, "rank": "28th", "verdict": "PARADE"}, {"name": "Hungaroring", "avg": 24.9, "rank": "26th", "verdict": "FINE, I GUESS"}, {"name": "Spa", "avg": 33.5, "rank": "4th", "verdict": "A FIGHT"}, {"name": "Las Vegas", "avg": 66.0, "rank": "1st", "verdict": "CHAOS"}]</script>
+      <div class="f1-stage" id="f1Stage">
+        <div class="f1-scene" id="f1Scene">
+          <div class="f1-bgs" aria-hidden="true"><img class="f1-bg" data-stop="0" src="../scene-monaco.svg" loading="lazy" alt="" decoding="async"><img class="f1-bg" data-stop="1" src="../scene-hungaroring.svg" loading="lazy" alt="" decoding="async"><img class="f1-bg" data-stop="2" src="../scene-spa.svg" loading="lazy" alt="" decoding="async"><img class="f1-bg" data-stop="3" src="../scene-las-vegas.svg" loading="lazy" alt="" decoding="async"></div>
+          <div class="f1-caps" aria-live="polite">
+            <p class="f1-cap"><small>EVERY LAP · 131 RACES · 28 CIRCUITS</small>Some tracks race.
+              <span class="f1-lines"><span class="f1-line" data-stop="0">Some just parade.</span><span class="f1-line" data-stop="1">Some are… fine.</span><span class="f1-line" data-stop="2">Some put on a fight.</span><span class="f1-line" data-stop="3">And some are pure chaos.</span></span></p>
+          </div>
+          <p class="f1-tally" aria-live="polite"><b id="f1Num">0</b>
+            <span class="f1-t1">on-track passes · <span id="f1Race">Monaco 2024</span></span>
+            <span class="f1-t2" id="f1Avg">6.8 a race on average · 28th of 28</span></p>
+          <figure class="f1-model" aria-label="Circuit layout">
+<div class="f1-mcv">            <canvas id="f1Model" role="img" aria-label="Circuit model with real elevation from F1 timing (heights x3); every car of the race replayed from its real telemetry"></canvas><canvas id="f1Cars" aria-hidden="true"></canvas></div>
+          </figure>
+          <figure class="f1-chart">
+            <svg id="f1Chart" role="img" aria-label="Lap chart: every car's position, lap by lap"></svg>
+            <figcaption>Each line is one car, lap by lap, leader at the top · <i class="f1-key-pass"></i> on-track pass · a drop with no dot is a pit stop · <i class="f1-key-sc"></i> safety car · <i class="f1-key-zone"></i> main braking zones · map: every car's real position from F1 timing (FastF1 telemetry) over the shaded laps, sped up ~17×; heights ×3</figcaption>
+          </figure>
+        </div>
+      </div>
+    </figure>
+  </div>
+</article>
+
+<!-- ============ 003.2 FAKE RACES ============ -->
+<article class="sheet" id="s2" data-reveal>
+  <header class="sheet-head">
+    <span class="dwg">DWG 003.2</span>
+    <h3 role="heading" aria-level="2">Fake races</h3>
+    <span class="tag">REQ-02 · checked against FastF1's own calendar</span>
+  </header>
+  <div class="sheet-body">
+    <div class="copy">
+      <p class="big">Ask FastF1 for a race that didn't happen, and it quietly gives you a different one.</p>
+      <p>The fetch script asked for every circuit's race in every season. When a Grand Prix wasn't on that year's calendar, FastF1's fuzzy name matching picked the closest event it could find and loaded that instead, with a warning nobody reads in a loop of 200 requests.</p>
+      <p>So "Australia 2021", a race cancelled for COVID, was sitting in my data as a real race. Nine like it, plus Spa 2021 (three laps behind the safety car, then called off). V2 checks every race against the season calendar and drops all ten.</p>
+    </div>
+    <figure class="fig">
+      <figcaption class="fig-cap">FIG 003.2-A — WHAT WAS ASKED FOR vs WHAT HAPPENED</figcaption>
+      <table class="revs fk">
+        <thead><tr><th>ASKED FOR</th><th>WHY IT DIDN'T RUN</th><th>STATUS</th></tr></thead>
+        <tbody>
+          <tr><td>Australia 2021</td><td>Cancelled (COVID)</td><td class="st-cut">DROPPED</td></tr>
+          <tr><td>Azerbaijan 2020</td><td>Cancelled (COVID)</td><td class="st-cut">DROPPED</td></tr>
+          <tr><td>Mexico City 2020</td><td>Cancelled (COVID)</td><td class="st-cut">DROPPED</td></tr>
+          <tr><td>São Paulo 2020</td><td>Cancelled (COVID)</td><td class="st-cut">DROPPED</td></tr>
+          <tr><td>United States 2020</td><td>Cancelled (COVID)</td><td class="st-cut">DROPPED</td></tr>
+          <tr><td>Portugal 2018, 2019</td><td>Not on the calendar until 2020</td><td class="st-cut">DROPPED</td></tr>
+          <tr><td>Turkey 2018, 2019</td><td>Not on the calendar until 2020</td><td class="st-cut">DROPPED</td></tr>
+          <tr><td>Belgium 2021</td><td>Ran, but no green-flag racing</td><td class="st-cut">DROPPED</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </div>
+</article>
+
+<!-- ============ 003.3 PIT STOPS ============ -->
+<article class="sheet" id="s3" data-reveal>
+  <header class="sheet-head">
+    <span class="dwg">DWG 003.3</span>
+    <h3 role="heading" aria-level="2">Pit stops</h3>
+    <span class="tag">REQ-03 · the confounder</span>
+  </header>
+  <div class="sheet-body">
+    <div class="copy">
+      <p class="big">V1's count rose and fell with the number of pit stops. It was measuring strategy, not racing.</p>
+      <p>Every pit stop drops a car down the order and then sends it back up as the others stop, and V1 counted all of that as overtaking. More stops, more "overtakes". That's why high tyre-wear tracks like Barcelona and Bahrain sat near the top.</p>
+      <p>The clearest case is Qatar 2023, where the FIA capped tyre stints at 18 laps and forced three stops each. V1 scored it 178, so I dropped it as an anomaly. V2 scores it 44, a perfectly normal race. The anomaly was the metric.</p>
+      <p>Counting real passes cuts the link with pit stops from a correlation of 0.48 to 0.19. Some link should remain, since fresh tyres genuinely help cars pass.</p>
+    </div>
+    <figure class="fig">
+      <figcaption class="fig-cap">FIG 003.3-A — 131 RACES · <button class="chip" id="scV1">V1</button><button class="chip on" id="scV2">V2</button><span class="try">FLIP · HOVER A DOT</span></figcaption>
+      <svg id="sc" viewBox="0 0 520 400" role="img" aria-label="Count per race against number of pit stops"></svg>
+      <p class="sc-read" id="scRead" aria-live="polite">&nbsp;</p>
+    </figure>
+  </div>
+</article>
+
+<!-- ============ 003.4 MODEL ============ -->
+<article class="sheet" id="s4" data-reveal>
+  <header class="sheet-head">
+    <span class="dwg">DWG 003.4</span>
+    <h3 role="heading" aria-level="2">The model</h3>
+    <span class="tag">REQ-04 · ridge regression · leave one circuit out</span>
+  </header>
+  <div class="sheet-body">
+    <div class="copy">
+      <p class="big">One row per circuit, four layout features, and every circuit is predicted with itself hidden.</p>
+      <p><b>Target:</b> each race's passes per green lap, divided by that season's median race, then averaged per circuit. 1.0 means a typical race. Rows are weighted by how many races a circuit has.</p>
+      <p><b>Features:</b> track length, longest straight, bends per km, and street or permanent. The straight and the bends are measured from each circuit's outline by one small routine: a straight never bends tighter than a 600 m radius, a bend turns 20° or more tighter than 300 m. That routine also runs on the project page, so a circuit you draw is read by the same ruler as the real ones. It is why these numbers are lower than the official ones: Spa's flat-out run has kinks in it.</p>
+      <p><b>Testing:</b> 28 circuits is tiny, so a random split would be noise, and V1's random row split let a circuit's other seasons leak into training. Here the model is refit 28 times, each time without one circuit, and predicts that circuit. Ridge's strength is picked inside each fold, so the held-out circuit never touches it.</p>
+      <ul class="stat-list">
+        <li><span>RANK CORRELATION</span><b>0.53</b><em>p = 0.004</em></li>
+        <li><span>R² · HELD-OUT</span><b>0.41</b><em>predict-the-mean: −0.07</em></li>
+        <li><span>TYPICAL MISS</span><b>17%</b><em>of a typical track's pass rate</em></li>
+      </ul>
+      <p class="fig-note">Six feature sets were tried, scoring R² 0.19 to 0.45. To allow for picking one, I ran the whole choice inside the hold-out: for each hidden circuit, the other 27 chose the feature set and the ridge strength. That scores R² 0.41 and rank correlation 0.53. Repeating it on 1,000 shuffles of the results beat that once. With 28 circuits the range is wide: resampling them gives roughly 0 to 0.65 (90%). The version on the page isn't the top scorer. It keeps street or permanent as something you can switch.</p>
+    </div>
+    <div class="fig-stack">
+      <figure class="fig">
+        <figcaption class="fig-cap">FIG 003.4-A — WHAT MOVES THE SCORE · STANDARDISED</figcaption>
+        <ol class="coef" id="coef"></ol>
+        <p class="fig-note">Longer laps and longer straights mean more passing, twistier tracks less. Ridge shares the credit between related features, so treat the order as rough.</p>
+      </figure>
+      <figure class="fig">
+        <figcaption class="fig-cap">FIG 003.4-B — ACTUAL RANK vs PREDICTED, EACH CIRCUIT HIDDEN<span class="try">HOVER A LINE</span></figcaption>
+        <svg id="sl" viewBox="0 0 520 560" role="img" aria-label="Slope chart from actual rank to predicted rank"></svg>
+      </figure>
+    </div>
+  </div>
+</article>
+
+<!-- ============ 003.5 LIMITS ============ -->
+<article class="sheet" id="s5" data-reveal>
+  <header class="sheet-head">
+    <span class="dwg">DWG 003.5</span>
+    <h3 role="heading" aria-level="2">Limits</h3>
+    <span class="tag">REQ-05 · what it can't say</span>
+  </header>
+  <div class="sheet-body">
+    <div class="copy">
+      <p class="big">The circuit explains about 45% of how many passes a race gets. The other 55% is that particular race.</p>
+      <p>That's measured straight from the data: split the variation in pass rate between "which circuit" and "which race at that circuit". Rain, safety cars, a fast car starting at the back, a dominant leader: none of that is in a layout. So no layout-only model could ever predict single races well, and that's why this one predicts circuits.</p>
+    </div>
+    <figure class="fig">
+      <figcaption class="fig-cap">FIG 003.5-A — KNOWN GAPS</figcaption>
+      <ol class="reqs gaps">
+        <li><b>THIN</b><span>Las Vegas, Hockenheim, Portimão and Istanbul have two races each; Interlagos, Austin, Shanghai, Miami and Lusail three. Their scores move a lot with one wild race.</span></li>
+        <li><b>MISSING</b><span>Monza 2024, plus Interlagos and Austin 2022–24, were never fetched. A second attempt stalled on F1's lap-timing feed, so they're out for now.</span></li>
+        <li><b>MISS</b><span>Interlagos and Hockenheim: predicted 26th and 25th, actually 3rd and 2nd. Short laps that race far better than their shape suggests, though from only three and two races. Something about them isn't in these four features.</span></li>
+        <li><b>ERA</b><span>2022's ground-effect cars follow each other more closely. Scoring each race against its own season removes the average shift, not differences between tracks.</span></li>
+        <li><b>PRE-2018</b><span>V1 also used Ergast lap times back to 1996. V2 drops them: no pit or safety-car data, so they can't be counted the same way.</span></li>
+      </ol>
+    </figure>
+  </div>
+</article>
+
+<!-- ============ 003.R REVISIONS ============ -->
+<article class="sheet" id="sR" data-reveal>
+  <header class="sheet-head">
+    <span class="dwg">DWG 003.R</span>
+    <h3 role="heading" aria-level="2">Revisions</h3>
+    <span class="tag">V1 → V3, and what I'd build next</span>
+  </header>
+  <div class="sheet-body">
+    <div class="copy">
+      <p class="big">V1 had a better-looking R² and a worse question. V2 fixed the target before touching the model. V3 made the model something you can play with.</p>
+      <p>V1 was a confidence-weighted random forest on four telemetry features predicting a "drama score": R² 0.17, MAE 0.128 on a 0–1 scale, on a random 80/20 split of rows, so other seasons of the same circuit sat in training. Running V2's model on V1's position-change count, tested circuit by circuit, scores about zero (R² −0.01, rank correlation 0.04). All of V2's gain came from counting the right thing.</p>
+      <p>V3 keeps V2's target and measures the layout itself instead of looking it up. It also drops DRS zones, which barely moved the score and are a rule, not a shape.</p>
+      <p>Next is the feature I think is missing: track width at each braking zone. A pass needs a long run, a big stop and room to go side by side, so one "passing zone" score per braking point should beat four separate numbers. No dataset has the widths, so they'd be measured by hand from satellite images.</p>
+    </div>
+    <figure class="fig">
+      <figcaption class="fig-cap">FIG 003.R-A — REVISION TABLE</figcaption>
+      <table class="revs">
+        <thead><tr><th>REV</th><th>CHANGE</th><th>STATUS</th></tr></thead>
+        <tbody>
+          <tr><td>V1</td><td>Position-change count, Ergast 1996–2017 + FastF1 2018–2024, drama score, random forest, random row split</td><td class="st-pause">REPLACED</td></tr>
+          <tr><td>V2</td><td>Pair-swap pass count, calendar check, season-normalised circuit score, ridge on five looked-up features, leave-one-circuit-out</td><td class="st-pause">REPLACED</td></tr>
+          <tr><td>V3</td><td>Same target. Straight and bends measured from the outline, DRS dropped, and the fitted model runs in the browser</td><td class="st-ok">LIVE</td></tr>
+          <tr><td>A</td><td>Passing-zone score: straight length × braking speed loss × width at the braking point</td><td class="st-cut">NOT BUILT</td></tr>
+          <tr><td>B</td><td>Fetch the 7 missing races with F1 login credentials</td><td class="st-cut">NOT BUILT</td></tr>
+          <tr><td>C</td><td>Tyre degradation and pit-lane time loss as features</td><td class="st-cut">NOT BUILT</td></tr>
+        </tbody>
+      </table>
+    </figure>
+  </div>
+</article>
+
+</main>
+
+<footer class="sheet-foot">
+  <a class="sf-back" href="../"><small>← DWG 003</small>Back to F1 Augury</a>
+</footer>
+
+<script src="../geek.js?v=2612251430"></script>
+<script src="../replay.js?v=2612251430"></script>
+<script src="../../js/detail.js?v=2612251430" defer></script>
+<script src="../../js/cursor.js?v=2612251430" defer></script>
+</body>
+</html>

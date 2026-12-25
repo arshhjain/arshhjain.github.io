@@ -11,10 +11,10 @@
 .pipe li { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 12px 12px 14px; border-right: 1px solid var(--ink); cursor: pointer; font: 11px/1.35 var(--mono); transition: background .2s, color .2s; }
 .pipe li:last-child { border-right: 0; }
 .pipe li:not(:last-child)::after { content: "→"; position: absolute; right: -8px; top: 50%; margin-top: -9px; font: 600 14px var(--mono); background: var(--paper); z-index: 1; }
-.pipe li b { color: var(--accent); font-size: 10px; letter-spacing: .1em; }
+.pipe li b { color: var(--accent); font-size: 11px; letter-spacing: .1em; }
 .pipe li span { font-weight: 600; letter-spacing: .08em; font-size: 12px; }
 .pipe li em { font-style: normal; color: var(--ink-2); }
-.pipe li:hover { background: var(--paper-2); }
+@media (hover: hover) { .pipe li:hover { background: var(--paper-2); } }
 .pipe li.on { background: var(--ink); color: var(--paper); }
 .pipe li.on em { color: rgba(235, 232, 222, .7); }
 .pipe li.on::after { color: var(--ink); }
@@ -22,7 +22,7 @@
 .pipe-detail h4 { margin: 0 0 8px; font: 800 24px/1.05 var(--display); font-stretch: 105%; }
 .pipe-detail p { margin: 0 0 8px; }
 .pipe-detail dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12px; }
-.pipe-detail dt { color: var(--ink-2); letter-spacing: .08em; font-size: 10px; padding-top: 2px; }
+.pipe-detail dt { color: var(--ink-2); letter-spacing: .08em; font-size: 11px; padding-top: 2px; }
 .pipe-detail dd { margin: 0; }
 
 /* ---------- 002.2 label rule ---------- */
@@ -41,7 +41,7 @@
 .lbl .ghostgrip { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.5; }
 .lbl-out { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 10px; margin-top: 10px; font: 12px var(--mono); }
 .lbl-out div { border: 1.5px solid var(--ink); padding: 8px 12px; }
-.lbl-out small, .split-out small, .thr-out small, .mc-out small { display: block; font-size: 10px; letter-spacing: .12em; color: var(--ink-2); }
+.lbl-out small, .split-out small, .thr-out small, .mc-out small { display: block; font-size: 11px; letter-spacing: .12em; color: var(--ink-2); }
 .lbl-out b { display: block; font: 800 26px/1.1 var(--display); font-stretch: 110%; margin-top: 2px; font-variant-numeric: tabular-nums; }
 .lbl-out .big-l { background: var(--ink); color: var(--paper); }
 .lbl-out .big-l small { color: rgba(235, 232, 222, .65); }
@@ -63,7 +63,8 @@
 .thr-out { grid-template-columns: repeat(3, 1fr); }
 .split-out div, .thr-out div { border: 1.5px solid var(--ink); padding: 8px 12px; }
 .split-out b, .thr-out b { display: block; font: 800 28px/1.1 var(--display); font-stretch: 110%; margin-top: 2px; font-variant-numeric: tabular-nums; }
-.split-out.bad b { color: var(--accent); }
+.split-out.bad b, .split-copy b { color: var(--accent); }
+.split-copy { grid-column: 1 / -1; }
 #splitReroll { margin-top: 10px; }
 
 /* ---------- 002.4 architecture ---------- */
@@ -99,7 +100,7 @@
 .mae .row.head span, .mae .row.head b { font-weight: 600; }
 .mae b { text-align: right; font-variant-numeric: tabular-nums; }
 .sevcm { display: grid; grid-template-columns: 34px repeat(5, minmax(0, 1fr)); gap: 3px; font: 12px var(--mono); }
-.sevcm .h { font-size: 10px; letter-spacing: .1em; color: var(--ink-2); display: flex; align-items: center; justify-content: center; padding: 4px 0; }
+.sevcm .h { font-size: 11px; letter-spacing: .1em; color: var(--ink-2); display: flex; align-items: center; justify-content: center; padding: 4px 0; }
 .sevcm .c { position: relative; aspect-ratio: 1.6; display: flex; align-items: center; justify-content: center; font-weight: 600; font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--ink) calc(var(--a) * 100%), var(--paper)); color: var(--ink); border: 1px solid var(--line); transition: outline-color .2s; outline: 2px solid transparent; outline-offset: -2px; }
 .sevcm .c.dk { color: var(--paper); }
@@ -107,14 +108,14 @@
 .sevcm .c.z { color: var(--ink-2); font-weight: 400; }
 .sevcm.under .c.u2 { outline-color: var(--accent); }
 .sevcm.under .c.u1 { outline-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-.sevcm .c:hover { outline-color: var(--ink); }
+@media (hover: hover) { .sevcm .c:hover { outline-color: var(--ink); } }
 
 /* ---------- 002.7 failures ---------- */
 .fails { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 .fails button { position: relative; padding: 0; border: 1.5px solid var(--ink); background: var(--paper-2); cursor: pointer; aspect-ratio: 1; overflow: hidden; }
 .fails img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.fails button span { position: absolute; left: 0; bottom: 0; padding: 1px 4px; font: 600 9px var(--mono); background: var(--paper); color: var(--ink); }
-.fails button.all::after { content: "ALL 3"; position: absolute; right: 0; top: 0; padding: 1px 4px; font: 600 8px var(--mono); letter-spacing: .08em; background: var(--accent); color: #fff; }
+.fails button span { position: absolute; left: 0; bottom: 0; padding: 1px 4px; font: 600 11px var(--mono); background: var(--paper); color: var(--ink); }
+.fails button.all::after { content: "ALL 3"; position: absolute; right: 0; top: 0; padding: 1px 4px; font: 600 11px var(--mono); letter-spacing: .08em; background: var(--accent); color: #fff; }
 .fails button.on { outline: 3px solid var(--accent); outline-offset: 1px; }
 .fail-view { display: grid; grid-template-columns: 220px 1fr; gap: 16px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font: 12px var(--mono); }
 .fv-img { position: relative; aspect-ratio: 1; border: 1.5px solid var(--ink); background: var(--paper-2); }
@@ -122,7 +123,7 @@
 .fv-img img.cam { transition: opacity .3s; }
 .fv-img.raw img.cam { opacity: 0; }
 .fv-txt p { margin: 0 0 8px; }
-.fv-txt small { display: block; font-size: 10px; letter-spacing: .12em; color: var(--ink-2); }
+.fv-txt small { display: block; font-size: 11px; letter-spacing: .12em; color: var(--ink-2); }
 .fv-txt b { font-weight: 600; }
 .fv-id { font: 800 22px var(--display) !important; font-stretch: 105%; }
 .fv-note { color: var(--ink-2); line-height: 1.5; margin-top: 10px !important; }
@@ -137,7 +138,7 @@
 
 /* ---------- 002.8 closed set ---------- */
 .doors { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; height: 190px; padding-top: 10px; }
-.door { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; gap: 6px; font: 600 9.5px/1.2 var(--mono); letter-spacing: .06em; text-align: center; }
+.door { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 100%; gap: 6px; font: 600 11px/1.2 var(--mono); letter-spacing: .06em; text-align: center; }
 .door i { display: block; background: var(--ink-2); height: calc(var(--p) * 100%); min-height: 2px; transition: height .7s cubic-bezier(.2, .7, .2, 1), background .3s; }
 .door.top i { background: var(--accent); }
 .door span { min-height: 2.5em; display: flex; align-items: flex-start; justify-content: center; }

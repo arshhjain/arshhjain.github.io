@@ -4,12 +4,13 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-/* DWG 004: Rave Mode in the place it was built for, a car cabin at night.
-   The camera backs in through the driver's window and settles between the front seats. There, three
-   detents each put one album in the dark cabin: the cover sits alone under a plain dome light with the
-   music filtered, and when the song drops the cover's colours pour out of the artwork and become the
-   cabin. Then it drops out of the passenger window.
+/* DWG 004, act one: a car cabin at night, seen from between the front seats.
+   The page opens in the seat the home preview was riding in, already inside one album. Everything after that is a function
+   of the scroll (js/chapters.js): 1 another cover alone in a dead cabin, 2 its colours have become the cabin's light,
+   3 the beat is held, the cabin is a night line drawing and its light has gathered into one strip. js/rave-page.js
+   carries the strip on from there. Only the music, and the light that follows it, runs on a clock.
    Right-hand drive. Flip RHD to mirror the whole cabin. */
 {
   const RHD = true;
@@ -17,29 +18,18 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
   const section = document.getElementById("rave");
   const canvas = document.getElementById("car");
-  const capA = document.getElementById("carCapA");
-  const capB = document.getElementById("carCapB");
   const capW = document.getElementById("carCapW");
-  const capE = document.getElementById("carCapE");
   const flowCv = document.getElementById("raveFlow");
   const edgeEl = document.getElementById("raveEdge");
   const coverFig = document.getElementById("raveCover");
   const coverImg = coverFig.querySelector("img");
   const coverTitle = coverFig.querySelector("b"), coverArtist = coverFig.querySelector("span");
+  const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const bus = () => window.__rave;
-  /* latch: true once x reaches `on`, false again only once x drops below on − HYST */
-  const HYST = 0.006, latches = new Map();
-  const latch = (k, x, on) => {
-    let st = latches.get(k) || false;
-    if (!st && x >= on) st = true; else if (st && x < on - HYST) st = false;
-    latches.set(k, st); return st;
-  };
-  const band = (k, x, a, b) => latch(k + "<", x, a) && !latch(k + ">", x, b);
-
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   } catch (err) {
     section.classList.add("no-car");
     throw err;
@@ -47,14 +37,17 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   window.__carActive = true;
   section.classList.add("has-car");
   const mobile = window.matchMedia("(max-width: 760px)").matches;
-  /* touch-first devices (phones, iPads) get the light build: fewer lights, lower render density, plain blending */
-  const lite = mobile || window.matchMedia("(pointer: coarse)").matches;
-  let dprCap = Math.min(window.devicePixelRatio || 1, lite ? 1.15 : 1.6);
-  renderer.setPixelRatio(dprCap);
-  document.getElementById("rave").classList.toggle("car-lite", lite);
+  section.classList.add("car-lite");   /* plain blending for the glow layers over the canvas */
+  /* setup runs in short pieces so that the page around it never stops responding */
+  const breathe = () => new Promise((r) => setTimeout(r, 0));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.1;
+
+  /* the home page's preview: the same cabin, already lit and on the move (js/pv.js) */
+  const pv = window.__pv || null;
+  const drive = [];          /* things outside that go past: { o, len }, each one a pattern that repeats every len metres */
+  if (pv) { pv.ms = 2200; pv.startAt = 0; }
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#050507");
@@ -81,23 +74,18 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
-  const quiltBump = quiltTexture();
-  const quiltCol = quiltTexture(); quiltCol.colorSpace = THREE.SRGBColorSpace;
-  const quilted = (rx, ry) => {
-    const b = quiltBump.clone(); b.needsUpdate = true; b.repeat.set(rx, ry);
-    return new THREE.MeshStandardMaterial({ color: "#d8d0c2", roughness: 0.62, bumpMap: b, bumpScale: 2.2 });
-  };
+  /* one quilted material; each panel's repeat goes into its own texture coordinates */
+  const quilt = new THREE.MeshStandardMaterial({ color: "#d8d0c2", roughness: 0.62, bumpMap: quiltTexture(), bumpScale: 2.2 });
   const M = {
     leather: new THREE.MeshStandardMaterial({ color: "#1b1816", roughness: 0.72 }),
     cream: new THREE.MeshStandardMaterial({ color: "#cfc6b6", roughness: 0.6 }),
-    insert: new THREE.MeshStandardMaterial({ color: "#2c2622", roughness: 0.82 }),
     grille: new THREE.MeshStandardMaterial({ color: "#6d6f73", roughness: 0.4, metalness: 0.85 }),
     trim: new THREE.MeshStandardMaterial({ color: "#131316", roughness: 0.55 }),
     metal: new THREE.MeshStandardMaterial({ color: "#8d8f94", roughness: 0.28, metalness: 0.9 }),
     wood: new THREE.MeshStandardMaterial({ color: "#2a1d16", roughness: 0.35, metalness: 0.1 }),
     glass: new THREE.MeshStandardMaterial({ color: "#060608", roughness: 0.12, metalness: 0.4 }),
-    carpet: new THREE.MeshStandardMaterial({ color: "#0b0b0c", roughness: 1 }),
-    headliner: new THREE.MeshStandardMaterial({ color: "#3a3937", roughness: 0.95 }),
+    carpet: new THREE.MeshLambertMaterial({ color: "#0b0b0c" }),
+    headliner: new THREE.MeshLambertMaterial({ color: "#3a3937" }),
     paint: new THREE.MeshStandardMaterial({ color: "#0e1116", roughness: 0.3, metalness: 0.75 }),
     tyre: new THREE.MeshStandardMaterial({ color: "#0a0a0a", roughness: 0.9 })
   };
@@ -105,12 +93,14 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   const car = new THREE.Group();
   scene.add(car);
   const box = (w, h, d, mat, x, y, z, r = 0.02, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2) * 0.999), mat);
+    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2, h / 2, d / 2) * 0.999), mat);
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, rz);
+    m.userData.box = [w, h, d];
     car.add(m);
     return m;
   };
+  const quilted = (rep, ...at) => { const m = box(at[0], at[1], at[2], quilt, ...at.slice(3)); m.userData.rep = rep; return m; };
   const deg = THREE.MathUtils.degToRad;
 
   /* floor, roof, firewall, rear */
@@ -133,11 +123,14 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   box(0.12, 0.04, 0.06, M.trim, 0, 0.972, -0.648, 0.01);
   const glass = box(0.39, 0.165, 0.012, M.glass, 0, 1.052, -0.618, 0.006, deg(-14));
   const scr = document.createElement("canvas");
-  scr.width = 1200; scr.height = 504;
+  /* drawn in 1200 × 504 units, stored at the size it is seen */
+  const SW = 1200, SH = 504;
+  scr.width = 512; scr.height = 215;
   const sx = scr.getContext("2d");
+  sx.scale(512 / SW, 215 / SH);
   const scrTex = new THREE.CanvasTexture(scr);
   scrTex.colorSpace = THREE.SRGBColorSpace;
-  scrTex.anisotropy = 4;
+  scrTex.generateMipmaps = false; scrTex.minFilter = THREE.LinearFilter;
   /* kept below the bloom threshold so the display stays crisp */
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.375, 0.1575), new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false, color: new THREE.Color(0.6, 0.6, 0.6) }));
   screen.position.set(0, 0, 0.0065);
@@ -150,10 +143,13 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   box(0.28, 0.018, 0.08, M.leather, S * 0.37, 1.022, -0.495, 0.008, deg(-16));
   const cglass = box(0.24, 0.09, 0.01, M.glass, S * 0.37, 0.965, -0.468, 0.005, deg(-16));
   const clu = document.createElement("canvas");
-  clu.width = 1000; clu.height = 372;
+  const CW = 1000, CH = 372;
+  clu.width = 400; clu.height = 149;
   const cx = clu.getContext("2d");
+  cx.scale(400 / CW, 149 / CH);
   const cluTex = new THREE.CanvasTexture(clu);
   cluTex.colorSpace = THREE.SRGBColorSpace;
+  cluTex.generateMipmaps = false; cluTex.minFilter = THREE.LinearFilter;
   const cluster = new THREE.Mesh(new THREE.PlaneGeometry(0.232, 0.0863), new THREE.MeshBasicMaterial({ map: cluTex, toneMapped: false, color: new THREE.Color(0.6, 0.6, 0.6) }));
   cluster.position.set(0, 0, 0.0055);
   cglass.add(cluster);
@@ -186,15 +182,16 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   column.scale.y = 1.25;
   car.add(column);
 
+  await breathe();
+
   /* seats */
-  const seatQuilt = quilted(1.6, 1.6), backQuilt = quilted(1.6, 2.2);
   function seat(x, z, w = 0.54) {
     box(w, 0.15, 0.54, M.cream, x, 0.42, z, 0.07);
-    box(w * 0.6, 0.025, 0.42, seatQuilt, x, 0.5, z - 0.02, 0.012);
+    quilted([1.6, 1.6], w * 0.6, 0.025, 0.42, x, 0.5, z - 0.02, 0.012);
     box(0.09, 0.08, 0.5, M.cream, x - w / 2 + 0.045, 0.52, z, 0.04);
     box(0.09, 0.08, 0.5, M.cream, x + w / 2 - 0.045, 0.52, z, 0.04);
     const back = box(w, 0.72, 0.16, M.cream, x, 0.83, z + 0.29, 0.075, deg(-12));
-    box(w * 0.58, 0.52, 0.02, backQuilt, x, 0.82, z + 0.205, 0.01, deg(-12));
+    quilted([1.6, 2.2], w * 0.58, 0.52, 0.02, x, 0.82, z + 0.205, 0.01, deg(-12));
     box(0.1, 0.56, 0.2, M.cream, x - w / 2 + 0.05, 0.8, z + 0.26, 0.05, deg(-12));
     box(0.1, 0.56, 0.2, M.cream, x + w / 2 - 0.05, 0.8, z + 0.26, 0.05, deg(-12));
     box(0.3, 0.2, 0.12, M.cream, x, 1.25, z + 0.38, 0.06, deg(-8));
@@ -205,14 +202,14 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   seat(0.37, 0.05);
   box(1.42, 0.15, 0.52, M.cream, 0, 0.42, 1.0, 0.06);
   box(1.42, 0.64, 0.16, M.cream, 0, 0.8, 1.3, 0.07, deg(-10));
-  box(1.2, 0.46, 0.02, quilted(4, 1.8), 0, 0.8, 1.215, 0.01, deg(-10));
+  quilted([4, 1.8], 1.2, 0.46, 0.02, 0, 0.8, 1.215, 0.01, deg(-10));
 
   /* doors (inner panel, armrest, outer skin) and the window frame */
   const doorZ0 = -0.92, doorZ1 = 1.4;
   for (const side of [-1, 1]) {
     box(0.08, 0.86, doorZ1 - doorZ0, M.trim, side * 0.82, 0.57, (doorZ0 + doorZ1) / 2, 0.03);
     box(0.11, 0.05, 0.95, M.cream, side * 0.765, 0.72, -0.02, 0.025);
-    box(0.012, 0.26, 1.5, quilted(4, 0.8), side * 0.779, 0.98 - 0.13 - 0.07, 0.15, 0.004);
+    quilted([4, 0.8], 0.012, 0.26, 1.5, side * 0.779, 0.98 - 0.13 - 0.07, 0.15, 0.004);
     box(0.06, 0.1, 0.7, M.trim, side * 0.775, 0.36, -0.12, 0.02);
     const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.01, 40), M.grille);
     sp.rotation.z = Math.PI / 2; sp.position.set(side * 0.776, 0.5, -0.62); car.add(sp);
@@ -230,32 +227,35 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   box(0.02, 0.06, 0.02, M.trim, 0, 1.32, -0.4, 0.008);
   for (const side of [-1, 1]) box(0.08, 0.13, 0.2, M.paint, side * 1.0, 1.05, -0.78, 0.04, 0, side * 0.3);
 
+  await breathe();
+
   /* outside: road, a few wheels under the sills for the fall, city bokeh */
   const roadTex = (() => {
     const c = document.createElement("canvas"); c.width = c.height = 512;
     const g = c.getContext("2d");
     g.fillStyle = "#1a1b1e"; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 9000; i++) { const v = 18 + Math.random() * 34; g.fillStyle = `rgb(${v},${v},${v + 2})`; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); }
+    for (let i = 0; i < 5000; i++) { const v = 18 + Math.random() * 34; g.fillStyle = `rgb(${v},${v},${v + 2})`; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); }
     return c;
   })();
   const asphalt = new THREE.CanvasTexture(roadTex);
   asphalt.colorSpace = THREE.SRGBColorSpace;
   asphalt.wrapS = asphalt.wrapT = THREE.RepeatWrapping;
   asphalt.repeat.set(40, 40);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ map: asphalt, color: "#7a7c82", roughness: 0.62, metalness: 0.15 }));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshLambertMaterial({ map: asphalt, color: "#7a7c82" }));
   road.rotation.x = -Math.PI / 2;
   road.position.y = -0.38;
   scene.add(road);
-  /* lane dashes and kerbs */
-  const paintM = new THREE.MeshStandardMaterial({ color: "#c9c6bb", roughness: 0.7 });
-  for (let z = -40; z < 40; z += 6) {
-    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 3), paintM);
-    dash.rotation.x = -Math.PI / 2; dash.position.set(-2.7 * S, -0.375, z); scene.add(dash);
+  /* everything along the street is one repeating pattern per kind: drawn twice end to end and slid along as a whole */
+  const plain = (geo, x, y, z) => { const g = geo.index ? geo.toNonIndexed() : geo; g.translate(x, y, z); return g; };
+  function street(geos, mat, len) {
+    const g = new THREE.Group(), geo = mergeGeometries(geos), a = new THREE.Mesh(geo, mat); g.add(a);
+    if (pv && len > 20) { const b = new THREE.Mesh(geo, mat); b.position.z = -len; g.add(b); }
+    scene.add(g); if (pv) drive.push({ o: g, len }); return g;
   }
-  for (const side of [-1, 1]) {
-    const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 90), new THREE.MeshStandardMaterial({ color: "#3a3a3d", roughness: 0.8 }));
-    kerb.position.set(side * 4.4, -0.3, 0); scene.add(kerb);
-  }
+  const dashes = [];
+  for (let z = -40; z < 40; z += 6) dashes.push(plain(new THREE.PlaneGeometry(0.14, 3).rotateX(-Math.PI / 2), -2.7 * S, -0.375, z));
+  street(dashes, new THREE.MeshLambertMaterial({ color: "#c9c6bb" }), 84);
+  scene.add(new THREE.Mesh(mergeGeometries([-1, 1].map((side) => plain(new THREE.BoxGeometry(0.3, 0.16, 90), side * 4.4, -0.3, 0))), new THREE.MeshLambertMaterial({ color: "#3a3a3d" })));
   for (const [wx, wz] of [[-0.86, -1.25], [0.86, -1.25], [-0.86, 1.8], [0.86, 1.8]]) {
     const t = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 32), M.tyre);
     t.rotation.z = Math.PI / 2;
@@ -284,7 +284,12 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     const gpts = new THREE.BufferGeometry();
     gpts.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     gpts.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    scene.add(new THREE.Points(gpts, new THREE.PointsMaterial({ size: 0.38, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true })));
+    if (pv) {
+      for (let i = 0; i < N; i++) { const s = i & 1 ? 1 : -1; pos[i * 3] = s * (6 + Math.random() * 38); pos[i * 3 + 2] = -170 + Math.random() * 190; }
+    }
+    const glow = new THREE.Points(gpts, new THREE.PointsMaterial({ size: 0.38, map: dot, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
+    const glows = new THREE.Group(); glows.add(glow); scene.add(glows);
+    if (pv) { const far = glow.clone(); far.position.z = -190; glows.add(far); drive.push({ o: glows, len: 190 }); }
 
     /* buildings with lit windows */
     const win = document.createElement("canvas"); win.width = 128; win.height = 256;
@@ -296,38 +301,39 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     const winTex = new THREE.CanvasTexture(win);
     winTex.colorSpace = THREE.SRGBColorSpace;
     winTex.wrapS = winTex.wrapT = THREE.RepeatWrapping;
+    const blocks = [], turn = new THREE.Object3D();
     for (let i = 0; i < 40; i++) {
       const a = Math.random() * Math.PI * 2, r = 48 + Math.random() * 55;
       const w = 10 + Math.random() * 14, h = 14 + Math.random() * 50, d = 10 + Math.random() * 12;
-      const t = winTex.clone(); t.needsUpdate = true; t.repeat.set(w / 12, h / 18); t.offset.set(Math.random(), Math.random());
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: "#06070a", roughness: 0.9, emissive: "#ffffff", emissiveMap: t, emissiveIntensity: 0.38 }));
-      m.position.set(Math.cos(a) * r, h / 2 - 0.4, Math.sin(a) * r);
-      m.lookAt(0, h / 2 - 0.4, 0);
-      scene.add(m);
+      const geo = new THREE.BoxGeometry(w, h, d).toNonIndexed(), uv = geo.attributes.uv, u0 = Math.random(), v0 = Math.random();
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 12 + u0, uv.getY(k) * h / 18 + v0);
+      /* on the move they line the street instead of ringing the car */
+      if (pv) geo.translate((i & 1 ? 1 : -1) * (w / 2 + 9 + Math.random() * 16), h / 2 - 0.4, -190 + (i / 40) * 220);
+      else { turn.position.set(Math.cos(a) * r, h / 2 - 0.4, Math.sin(a) * r); turn.lookAt(0, h / 2 - 0.4, 0); turn.updateMatrix(); geo.applyMatrix4(turn.matrix); }
+      blocks.push(geo);
     }
+    /* only their windows can be seen at night, so they need no lighting */
+    street(blocks, new THREE.MeshBasicMaterial({ map: winTex, color: new THREE.Color(0.38, 0.38, 0.38) }), 220);
     /* street lamps along the kerb */
-    for (const z of [-14, -4, 6, 16]) for (const side of [-1, 1]) {
-      const x = side * 5.2;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 6, 10), M.trim);
-      pole.position.set(x, 2.6, z); scene.add(pole);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.7, 1.0), toneMapped: false }));
-      head.position.set(x - side * 0.5, 5.6, z); scene.add(head);
-      if (!lite) { const l = new THREE.PointLight(0xffb070, 14, 18, 1.6); l.position.copy(head.position); scene.add(l); }
+    const poles = [], heads = [];
+    for (let z = pv ? -144 : -14; z <= 16; z += 10) for (const side of [-1, 1]) {
+      poles.push(plain(new THREE.CylinderGeometry(0.05, 0.07, 6, 6), side * 5.2, 2.6, z));
+      heads.push(plain(new THREE.SphereGeometry(0.16, 8, 6), side * 4.7, 5.6, z));
     }
+    street(poles, new THREE.MeshBasicMaterial({ color: "#15110d" }), 10);
+    street(heads, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.7, 1.0), toneMapped: false }), 10);
   }
+  await breathe();
 
   /* ---------------- the four light zones (LED order = the real strip) ----------------
      seg 0 (73): dash sweep · seg 1 (34): driver door · seg 2 (56): console, both sides · seg 3 (34): passenger door */
   const zones = [];
   function lightLine(points, idx, radius = 0.0045) {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-    const segs = Math.max(24, idx.length * 2), radial = 6;
-    const geo = new THREE.TubeGeometry(curve, segs, radius, radial, false);
-    const colors = new Float32Array(geo.attributes.position.count * 3);
-    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
-    car.add(mesh);
-    zones.push({ geo, colors, segs, radial, idx, curve, mesh });
+    const geo = new THREE.TubeGeometry(curve, Math.max(24, idx.length * 2), radius, 6, false);
+    /* along the tube u runs from its first LED to its last, so it reads its colour straight out of the strip */
+    const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (idx[0] + 0.5 + uv.getX(i) * (idx.length - 1)) / 197, 0.5);
+    zones.push({ geo, idx, curve });
   }
   const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
   const D = S; /* driver side sign */
@@ -349,35 +355,23 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     lightLine([[-0.79, y, z - 0.05], [-0.45, y, z - 0.005], [0, y, z + 0.008], [0.45, y, z - 0.005], [0.79, y, z - 0.05]], range(a, b), 0.0019);
   });
 
-  /* light spill onto the cabin: one point light per zone, plus footwells and the screen */
+  /* the strip itself: 197 pixels, sent once a frame, drawn by every line in one go */
+  const strip = new Uint8Array(197 * 4).fill(255), stripTex = new THREE.DataTexture(strip, 197, 1);
+  stripTex.colorSpace = THREE.SRGBColorSpace; stripTex.minFilter = stripTex.magFilter = THREE.LinearFilter; stripTex.needsUpdate = true;
+  const lines = new THREE.Mesh(mergeGeometries(zones.map((z) => z.geo)), new THREE.MeshBasicMaterial({ map: stripTex, toneMapped: false, fog: false }));
+  car.add(lines);
+
+  /* light spill onto the cabin: the dash, a door each side, the footwells */
   const spill = [
     { light: new THREE.PointLight(0xffffff, 0, 2.2, 1.6), at: [0, 1.0, -0.15], idx: range(0, 73), k: 0.9 },
     { light: new THREE.PointLight(0xffffff, 0, 1.8, 1.6), at: [D * 0.62, 0.95, 0.15], idx: range(73, 107), k: 1.2 },
     { light: new THREE.PointLight(0xffffff, 0, 1.8, 1.6), at: [-D * 0.62, 0.95, 0.15], idx: range(163, 197), k: 1.2 },
-    { light: new THREE.PointLight(0xffffff, 0, 1.4, 1.8), at: [0, 0.68, -0.1], idx: range(107, 163), k: 0.9 },
-    { light: new THREE.PointLight(0xffffff, 0, 1.4, 1.5), at: [-0.4, 0.22, -0.55], idx: range(107, 163), k: 1.6 },
-    { light: new THREE.PointLight(0xffffff, 0, 1.4, 1.5), at: [0.4, 0.22, -0.55], idx: range(107, 163), k: 1.6 },
-    { light: new THREE.PointLight(0xffffff, 0, 0.9, 1.6), at: [-0.17, 0.62, 0.0], idx: range(107, 135), k: 1.0 },
-    { light: new THREE.PointLight(0xffffff, 0, 0.9, 1.6), at: [0.17, 0.62, 0.0], idx: range(135, 163), k: 1.0 },
-    { light: new THREE.PointLight(0xffffff, 0, 1.6, 1.5), at: [D * 0.0, 1.28, 0.4], idx: range(73, 107).concat(range(163, 197)), k: 0.7 }
+    { light: new THREE.PointLight(0xffffff, 0, 1.8, 1.4), at: [0, 0.25, -0.5], idx: range(107, 163), k: 2.4 }
   ];
-  /* light build: one footwell light for both sides and no small console/roof fills (9 → 4 inside the cabin) */
-  if (lite) {
-    spill.splice(3, 6, { light: new THREE.PointLight(0xffffff, 0, 1.8, 1.4), at: [0, 0.25, -0.5], idx: range(107, 163), k: 2.4 });
-  }
   spill.forEach((s) => { s.light.position.set(...s.at); car.add(s.light); });
-  spill.push({ light: new THREE.PointLight(0xffffff, 0, 4.5, 1.4), at: [-D * 1.25, 0.6, 0.1], idx: range(163, 197), k: 3.2 });
-  car.add(spill[spill.length - 1].light);
-  spill[spill.length - 1].light.position.set(-D * 1.25, 0.6, 0.1);
-  const screenLight = new THREE.PointLight(0x8899ff, 0.25, 1.4, 1.8);
-  screenLight.position.set(0, 1.0, -0.4);
-  car.add(screenLight);
   const hemi = new THREE.HemisphereLight(0x3a3f55, 0x050505, 0.18);
   scene.add(hemi);
-  /* the dead cabin: one plain dome light, as if the doors had just shut */
-  const dome = new THREE.PointLight(0xfff1dc, 0, 2.6, 1.4);
-  dome.position.set(0, 1.3, 0.25);
-  car.add(dome);
+  /* the dead cabin is lit by one plain dome light, as if the doors had just shut; it shares the first of the world lights */
   const domeLens = box(0.16, 0.012, 0.07, new THREE.MeshBasicMaterial({ color: 0xfff1dc, toneMapped: false }), 0, 1.348, 0.25, 0.004);
   /* the album's world: three wide lights in the cover's colours, filling headliner, dash and footwells */
   const worldLights = [
@@ -390,116 +384,123 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   moon.position.set(-3, 6, 2);
   scene.add(moon);
 
+  /* ---------------- one mesh per material ----------------
+     The cabin is about a hundred parts that never move. Their shapes are kept for the line drawing, then joined up. */
+  await breathe();
+  const partsOf = [];
+  {
+    car.updateMatrixWorld(true);
+    const live = new Set([lines, screen, cluster, domeLens]), groups = new Map(), gone = [];
+    car.traverse((o) => {
+      if (!o.isMesh || o === lines || o === screen || o === cluster) return;
+      partsOf.push({ box: o.userData.box, geo: o.geometry, at: o.matrixWorld.clone() });
+      if (live.has(o)) return;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), rep = o.userData.rep;
+      if (rep) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rep[0], uv.getY(i) * rep[1]); }
+      g.clearGroups(); g.applyMatrix4(o.matrixWorld);
+      if (!groups.has(o.material)) groups.set(o.material, []);
+      groups.get(o.material).push(g); gone.push(o);
+    });
+    for (const m of [screen, cluster]) car.attach(m);
+    for (const o of gone) o.parent.remove(o);
+    for (const [mat, list] of groups) car.add(new THREE.Mesh(mergeGeometries(list), mat));
+  }
+  await breathe();
+
   /* ---------------- post: bloom on the light lines ---------------- */
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.38, 0.3, 0.72);
+  /* one bad pixel (a glancing highlight dividing by nothing) would otherwise be blurred into a black square */
+  bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace(/vec4 texel = texture2D\( tDiffuse, vUv \);/, "vec4 texel = texture2D( tDiffuse, vUv ); if ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 ); texel = min( texel, vec4( 24.0 ) );");
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
-  let baseFov = 76, holdFov = 0;
+  let baseFov = 76, holdFov = 1;
+  let cw = 0, ch = 0;   /* the canvas's size on the page */
   function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    composer.setSize(w, h);
-    bloom.resolution.set(w * (lite ? 0.3 : 0.5), h * (lite ? 0.3 : 0.5));
-    camera.aspect = w / h;
-    baseFov = w / h < 0.8 ? 96 : w / h < 1.2 ? 86 : 76;
+    if (pv && pv.k > 0) return;
+    cw = canvas.clientWidth; ch = canvas.clientHeight;
+    if (!cw || !ch) return;
+    camera.aspect = cw / ch;
+    baseFov = cw / ch < 0.8 ? 96 : cw / ch < 1.2 ? 86 : 76;
     camera.fov = baseFov + 14 * holdFov;
     camera.updateProjectionMatrix();
+  }
+  /* the shared governor picks the pixel ratio and says when the buffers have to follow */
+  function fitBuffers(w, h) {
+    if (!w || !h) return false;
+    const changed = window.__gfx.fit(renderer, w, h, 0.6);
+    if (changed) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
+    bloom.enabled = window.__gfx.level < 2;
+    return changed;
   }
   new ResizeObserver(resize).observe(canvas);
   resize();
 
-  /* ---------------- camera path ----------------
-     yaw 0 looks forward (-z); negative turns toward +x. Keys mirror with S for left-hand drive. */
-  /* seated by 0.15, so "Made for a car." lands with the camera already between the seats, before album 1's cover at 0.215 */
-  const DETENT = [0.15, 0.82];
-  const K = [
-    [0.00, [1.45, 1.17, 0.06], -90, 1],
-    [0.08, [1.05, 1.17, 0.06], -90, 0],
-    [0.15, [0.70, 1.17, 0.06], -90, 0],
-    [0.24, [0.38, 1.15, 0.08], -92, -2],
-    [0.32, [0.16, 1.14, 0.06], -45, -6],
-    [0.40, [0.01, 1.12, 0.2], -5, -5],
-    [0.45, [0.0, 1.1, 0.26], 0, -3],
-    [0.72, [0.0, 1.1, 0.26], 0, -3],
-    [0.79, [-0.2, 1.13, 0.08], 45, -4],
-    [0.85, [-0.45, 1.17, 0.06], 88, -2],
-    [0.91, [-0.92, 1.18, 0.06], 90, -10],
-    [0.96, [-1.45, 0.95, 0.1], 90, -38],
-    [1.00, [-1.85, 0.2, 0.16], 92, -70]
-].map(([t, p, yaw, pitch]) => ({ t: t <= 0.45 ? t * (DETENT[0] / 0.45) : 0.82 + (t - 0.72) * (0.18 / 0.28), p: [p[0] * S, p[1], p[2]], yaw: yaw * S, pitch }));
-  const cr = (a, b, c, d, u) => {
-    const u2 = u * u, u3 = u2 * u;
-    return 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * u2 + (-a + 3 * b - 3 * c + d) * u3);
-  };
-  /* the camera legs are detents, not scrubs: crossing ENTRY_TRIP plays the whole climb in as one timed move,
-     crossing EXIT_TRIP plays the climb out, each on an S-curve (smootherstep), at their own pace whatever the
-     scroll speed. Below the untrip point the leg plays back. The page is held at the trip point while a leg plays
-     (window.__detentLock), so a flick of the wheel can't scroll the cabin away mid-move. */
-  const sCurve = (u) => u * u * u * (u * (u * 6 - 15) + 10);
-  const ENTRY_TRIP = 0.09, ENTRY_UNTRIP = 0.07, EXIT_TRIP = 0.79, EXIT_UNTRIP = 0.76;
-  const ENTRY_S = 3.2, EXIT_S = 3.4, BACK_S = 2.0;
-  let legIn = 0, legOut = 0, inOn = false, outOn = false, legsInit = false;
-  function stepLegs(p, dt) {
-    const wasIn = inOn, wasOut = outOn;
-    if (!inOn && p >= ENTRY_TRIP) inOn = true; else if (inOn && p < ENTRY_UNTRIP) inOn = false;
-    if (!outOn && p >= EXIT_TRIP) outOn = true; else if (outOn && p < EXIT_UNTRIP) outOn = false;
-    if (!legsInit) { legsInit = true; legIn = inOn ? 1 : 0; legOut = outOn ? 1 : 0; return; }
-    if (window.__detentLock) {
-      if (inOn !== wasIn) window.__detentLock(section, inOn ? ENTRY_TRIP + 0.005 : ENTRY_UNTRIP - 0.005, (inOn ? ENTRY_S : BACK_S) * 1000);
-      else if (outOn !== wasOut) window.__detentLock(section, outOn ? EXIT_TRIP + 0.005 : EXIT_UNTRIP - 0.005, (outOn ? EXIT_S : BACK_S) * 1000);
+  /* between the front seats, looking out over the dash */
+  const SEAT = { x: 0, y: 1.1, z: 0.26, pitch: -3 };
+
+  /* ---------------- the freeze ----------------
+     Fog in the page's own colour takes every surface to black while the edges, which ignore fog, stay: what is left is
+     the cabin as a night drawing with its light still burning. */
+  let edgeMat = null;
+  let edges = null;
+  function drawEdges() {
+    if (edges) return;
+    edgeMat = new THREE.LineBasicMaterial({ color: 0xece9e0, transparent: true, opacity: 0, fog: false, depthWrite: false });
+    const geos = partsOf.map((q) => new THREE.EdgesGeometry(q.box ? new THREE.BoxGeometry(...q.box) : q.geo, q.box ? 1 : 32).applyMatrix4(q.at)).filter((g) => g.attributes.position.count);
+    /* a torus has no hard edges, so the wheel's rim is drawn as the two circles a draughtsman would use */
+    for (const r of [0.166, 0.204]) {
+      const pts = []; for (let i = 0; i < 72; i++) for (const q of [i, i + 1]) { const a = q / 72 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0)); }
+      geos.push(new THREE.BufferGeometry().setFromPoints(pts).applyMatrix4(wheel.matrixWorld));
     }
-    /* a jump far past a leg (a nav link, a deep link) finishes it quickly instead of replaying it off-screen */
-    const farIn = (inOn && p > 0.2) || (!inOn && p < 0.02);
-    const farOut = (outOn && p > 0.97) || (!outOn && p < 0.7);
-    const step = (v, on, fwdS, far) => {
-      const rate = (far ? 6 : 1) / (on ? fwdS : BACK_S);
-      return on ? Math.min(1, v + dt * rate) : Math.max(0, v - dt * rate);
-    };
-    legIn = step(legIn, inOn, ENTRY_S, farIn);
-    legOut = step(legOut, outOn, EXIT_S, farOut);
+    edges = new THREE.LineSegments(mergeGeometries(geos), edgeMat); edges.visible = false; car.add(edges); partsOf.length = 0;
   }
-  /* camera path parameter from the two legs: 0 → DETENT[0] climbing in, held between, DETENT[1] → 1 climbing out */
-  function camParam() {
-    if (legOut > 0) return DETENT[1] + (1 - DETENT[1]) * sCurve(legOut);
-    if (legIn < 1) return DETENT[0] * sCurve(legIn);
-    return (DETENT[0] + DETENT[1]) / 2;
-  }
-  function pose(t) {
-    if (t >= DETENT[0] && t <= DETENT[1]) { const k = K[6]; return { x: k.p[0], y: k.p[1], z: k.p[2], yaw: k.yaw, pitch: k.pitch }; }
-    let i = 0;
-    while (i < K.length - 2 && t > K[i + 1].t) i++;
-    const a = K[Math.max(0, i - 1)], b = K[i], c = K[i + 1], d = K[Math.min(K.length - 1, i + 2)];
-    const u = Math.max(0, Math.min(1, (t - b.t) / (c.t - b.t)));
-    return {
-      x: cr(a.p[0], b.p[0], c.p[0], d.p[0], u), y: cr(a.p[1], b.p[1], c.p[1], d.p[1], u), z: cr(a.p[2], b.p[2], c.p[2], d.p[2], u),
-      yaw: cr(a.yaw, b.yaw, c.yaw, d.yaw, u), pitch: cr(a.pitch, b.pitch, c.pitch, d.pitch, u)
-    };
+  let frozen = false, fz = 0, lift = 0;
+  /* the light the cabin shows: the engine's live frame, sliding over to the held beat as the freeze comes in */
+  const frameOf = () => ({ rs: new Float32Array(197), gs: new Float32Array(197), bs: new Float32Array(197), bass: 0 });
+  const show = frameOf(), livef = frameOf();
+  function takeFrame(E, dt, hold) {
+    if (hold < 1) {
+      const k = reduceMotion ? 1 - Math.exp(-dt / 0.9) : 1;   /* asked for less motion: the light drifts instead of beating */
+      for (const c of ["rs", "gs", "bs"]) for (let i = 0; i < 197; i++) livef[c][i] += (E[c][i] - livef[c][i]) * k;
+      livef.bass += ((E.liveBass || 0) - livef.bass) * k;
+    }
+    const beat = hold > 0 && window.__beat && window.__beat.leds;   /* the exact beat act two follows, once it is analysed */
+    ["rs", "gs", "bs"].forEach((c, n) => { for (let i = 0; i < 197; i++) { const v = livef[c][i]; show[c][i] = beat ? v + (beat[i * 3 + n] - v) * hold : v; } });
+    show.bass = livef.bass + (0.6 - livef.bass) * hold;
   }
 
   /* ---------------- the screen: passenger | phone projection | cluster ---------------- */
-  const coverCache = { src: "", img: null };
+  const coverCache = { src: "", img: null, soft: null };
+  /* the blurred backdrop, made once per cover: shrunk to a few pixels and stretched back */
+  function softCover(img) {
+    const c = document.createElement("canvas"); c.width = c.height = 12;
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, 12, 12); return c;
+  }
+  let screenKey = "", clusterKey = "";
   function rgbCss(c, a = 1) { return `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`; }
   const hits = [];
   const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
   const font = (w, px) => `${w} ${px}px 'Segoe UI', system-ui, -apple-system, sans-serif`;
   function drawScreen() {
     const R = bus();
-    const W = scr.width, H = scr.height;
+    const W = SW, H = SH;
+    const on = !!(R && R.on), [cur, dur] = R && R.time ? R.time() : [0, 0];
+    const cover = R && R.coverSrc;
+    if (cover && cover !== coverCache.src) { coverCache.src = cover; coverCache.soft = null; coverCache.img = new Image(); coverCache.img.src = cover; }
+    const art = coverCache.img && coverCache.img.complete && coverCache.img.naturalWidth ? coverCache.img : null;
+    /* the picture changes when the song, the button or the clock does, so that is when it is drawn and sent */
+    const key = [R && R.title, R && R.artist, art ? coverCache.src : "", on, Math.floor(cur), Math.floor(dur)].join("|");
+    if (key === screenKey) return;
+    screenKey = key;
     hits.length = 0;
     const pal = R ? R.engine.cur : [[30, 20, 50], [255, 60, 170], [70, 200, 255]];
-    const on = !!(R && R.on);
     sx.fillStyle = "#0c0c10"; sx.fillRect(0, 0, W, H);
-    const cover = R && R.coverSrc;
-    if (cover && cover !== coverCache.src) { coverCache.src = cover; coverCache.img = new Image(); coverCache.img.src = cover; }
-    const art = coverCache.img && coverCache.img.complete && coverCache.img.naturalWidth ? coverCache.img : null;
     if (art) {
-      sx.globalAlpha = 0.35; sx.filter = "blur(40px) saturate(1.4)";
-      sx.drawImage(art, -100, -300, W + 200, W + 200);
-      sx.filter = "none"; sx.globalAlpha = 1;
+      coverCache.soft = coverCache.soft || softCover(art);
+      sx.globalAlpha = 0.35; sx.drawImage(coverCache.soft, -100, -300, W + 200, W + 200); sx.globalAlpha = 1;
       sx.fillStyle = "rgba(6,6,9,.45)"; sx.fillRect(0, 0, W, H);
     }
     const cs = H - 80, cx0 = 40, cy0 = 40;
@@ -511,7 +512,6 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     sx.fillText(fit((R && R.title) || "Rave Mode", tw), tx, 112);
     sx.fillStyle = "rgba(255,255,255,.66)"; sx.font = font(500, 30);
     sx.fillText(fit((R && R.artist) || "Tap play", tw), tx, 158);
-    const [cur, dur] = R && R.time ? R.time() : [0, 0];
     const prog = dur ? cur / dur : 0;
     sx.fillStyle = "rgba(255,255,255,.18)"; sx.beginPath(); sx.roundRect(tx, 204, tw, 7, 3.5); sx.fill();
     sx.fillStyle = "#fff"; sx.beginPath(); sx.roundRect(tx, 204, Math.max(7, tw * prog), 7, 3.5); sx.fill();
@@ -539,7 +539,9 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
   /* the cluster: a normal pair of dials, sized for the binnacle */
   function drawCluster() {
-    const W = clu.width, H = clu.height;
+    const W = CW, H = CH, d = new Date(), key = d.getHours() * 60 + d.getMinutes();
+    if (key === clusterKey) return;
+    clusterKey = key;
     cx.fillStyle = "#050507"; cx.fillRect(0, 0, W, H);
     const dial = (x, y, r, value, unit, ticks) => {
       const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
@@ -556,7 +558,6 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     };
     dial(250, 178, 140, "0", "km/h", ["0", "60", "120", "180", "240"]);
     dial(750, 178, 140, "P", "READY", ["0", "", "50", "", "100"]);
-    const d = new Date();
     cx.fillStyle = "rgba(255,255,255,.7)"; cx.font = font(600, 22); cx.textAlign = "center";
     cx.fillText(`${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`, 500, 60);
     cx.fillStyle = "rgba(255,255,255,.45)"; cx.font = font(500, 18);
@@ -575,7 +576,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     const it = ray.intersectObject(screen)[0];
     if (!it || !it.uv) return null;
     const u = RHD ? it.uv.x : 1 - it.uv.x;
-    const x = u * scr.width, y = (1 - it.uv.y) * scr.height;
+    const x = u * SW, y = (1 - it.uv.y) * SH;
     return hits.find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) || null;
   }
   canvas.addEventListener("click", (ev) => {
@@ -592,13 +593,11 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
   }
 
   /* ---------------- drive the lights from the engine ---------------- */
-  const tmpC = new THREE.Color();
   /* LED values are sRGB PWM. Vertex colours and light colours are linear, so they have to be decoded first,
      otherwise every colour gets lifted toward grey. A little extra saturation makes up for what the LEDs'
      own diffusion adds in the real strip. */
   const SAT = 1.45, LIN = new Float32Array(256);
   for (let i = 0; i < 256; i++) { const c = i / 255; LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
-  const ledLin = new Float32Array(197 * 3);
   function saturate(r, g, b, out, o) {
     const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     let rr = l + (r - l) * SAT, gg = l + (g - l) * SAT, bb = l + (b - l) * SAT;
@@ -606,85 +605,75 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
     if (lo < 0) { rr -= lo; gg -= lo; bb -= lo; }
     const hi = Math.max(rr, gg, bb), keep = Math.max(r, g, b);
     const k = hi > 0 ? keep / hi : 0;
-    out[o] = LIN[Math.min(255, Math.round(rr * k))];
-    out[o + 1] = LIN[Math.min(255, Math.round(gg * k))];
-    out[o + 2] = LIN[Math.min(255, Math.round(bb * k))];
+    out[o] = Math.min(255, Math.round(rr * k)); out[o + 1] = Math.min(255, Math.round(gg * k)); out[o + 2] = Math.min(255, Math.round(bb * k));
   }
+  function saturateLin(r, g, b, out) { saturate(r, g, b, out, 0); for (let i = 0; i < 3; i++) out[i] = LIN[out[i]]; }
   const tmpLin = new Float32Array(3);
-  let world = 0, domeOn = 0, liveBass = 0;
+  let domeOn = 0, liveBass = 0;
   function updateLights() {
     const R = bus();
     if (!R) return;
     const E = R.engine;
-    const boost = 1.9 * world; /* linear, so this is gentler than it looks; lines still cross the bloom threshold on hits */
-    for (let i = 0; i < 197; i++) saturate(E.rs[i], E.gs[i], E.bs[i], ledLin, i * 3);
-    for (const z of zones) {
-      const rings = z.segs + 1, per = z.radial + 1, n = z.idx.length;
-      for (let r = 0; r < rings; r++) {
-        const li = z.idx[Math.min(n - 1, Math.floor((r / z.segs) * n))] * 3;
-        const cr0 = ledLin[li] * boost, cg = ledLin[li + 1] * boost, cb = ledLin[li + 2] * boost;
-        for (let k = 0; k < per; k++) { const o = (r * per + k) * 3; z.colors[o] = cr0; z.colors[o + 1] = cg; z.colors[o + 2] = cb; }
-      }
-      z.geo.attributes.color.needsUpdate = true;
-    }
+    const boost = (1.9 + 3.2 * fz) * world * (1 - lift); /* linear, so this is gentler than it looks; lines still cross the bloom threshold on hits */
+    for (let i = 0; i < 197; i++) saturate(show.rs[i], show.gs[i], show.bs[i], strip, i * 4);   /* the texture is sRGB, so the GPU decodes it */
+    stripTex.needsUpdate = true; lines.material.color.setScalar(boost);
     for (const s of spill) {
       let r0 = 0, g0 = 0, b0 = 0;
-      for (const i of s.idx) { r0 += E.rs[i]; g0 += E.gs[i]; b0 += E.bs[i]; }
+      for (const i of s.idx) { r0 += show.rs[i]; g0 += show.gs[i]; b0 += show.bs[i]; }
       const n = s.idx.length;
       r0 /= n; g0 /= n; b0 /= n;
       const lum = Math.max(r0, g0, b0) / 255;
-      saturate(r0, g0, b0, tmpLin, 0);
+      saturateLin(r0, g0, b0, tmpLin);
       const m = Math.max(tmpLin[0], tmpLin[1], tmpLin[2]) || 1;
       s.light.color.setRGB(tmpLin[0] / m, tmpLin[1] / m, tmpLin[2] / m);
       s.light.intensity = lum * s.k * 0.9 * world;
     }
     /* the cover's colours fill the cabin; the bass swells them */
-    const bass = R.on ? E.liveBass || 0 : 0;
+    const bass = show.bass;
+    const domeI = (1 - world) * 1.15 * domeOn;
     for (const w of worldLights) {
       const c = E.cur[w.c] || E.cur[0];
-      saturate(c[0], c[1], c[2], tmpLin, 0);
+      saturateLin(c[0], c[1], c[2], tmpLin);
       const m = Math.max(tmpLin[0], tmpLin[1], tmpLin[2]) || 1;
-      w.light.color.setRGB(tmpLin[0] / m, tmpLin[1] / m, tmpLin[2] / m);
-      w.light.intensity = world * w.k * (0.55 + 0.9 * bass);
+      const k = world * w.k * (0.55 + 0.9 * bass) / m, d = w.c === 0 ? domeI : 0, g = w.c === 1 ? 0.25 : 0;   /* plus the dome light, and the screen's own glow */
+      w.light.color.setRGB(tmpLin[0] * (k + g) + d, tmpLin[1] * (k + g) + d * 0.88, tmpLin[2] * (k + g) + d * 0.72);
+      w.light.intensity = 1;
     }
-    dome.intensity = (1 - world) * 1.15 * domeOn;
     domeLens.material.color.setRGB(1, 0.95, 0.86).multiplyScalar(0.15 + 0.85 * (1 - world) * domeOn);
     hemi.intensity = 0.18 + 0.2 * world;
     liveBass = bass;
-    const p = E.cur[1];
-    saturate(p[0], p[1], p[2], tmpLin, 0);
-    screenLight.color.setRGB(tmpLin[0], tmpLin[1], tmpLin[2]);
   }
 
   /* ---------------- inside the album ----------------
-     Per album, two detents on the scroll: the cover appears alone in a dead cabin, then the drop.
-     On the drop the cover breaks into its own pixels and they stream into the cabin's light lines;
-     each line lights as its colour lands. The music jumps to that same drop, so it lands with you. */
+     The cover appears alone in a dead cabin. Then it breaks into its own pixels and they stream into the cabin's light
+     lines; each line lights as its colour lands. How far the stream has come is a time t, which the scroll sets. */
   const fx = flowCv.getContext("2d");
   const FLOW_SCALE = mobile ? 0.5 : 0.6;
-  let flowW = 0, flowH = 0, burstT = -1, arrived = 0;
+  let flowW = 0, flowH = 0, burstT = -1, flowKey = "", flowAt = -1;
   const parts = [];
   function sizeFlow() {
     const r = flowCv.getBoundingClientRect();
     flowW = Math.max(1, Math.round(r.width * FLOW_SCALE)); flowH = Math.max(1, Math.round(r.height * FLOW_SCALE));
     if (flowCv.width !== flowW || flowCv.height !== flowH) { flowCv.width = flowW; flowCv.height = flowH; }
   }
-  new ResizeObserver(sizeFlow).observe(flowCv);
+  new ResizeObserver(() => { sizeFlow(); flowKey = ""; flowAt = -1; }).observe(flowCv);
   /* landing points along every light line, in world space */
   const landing = [];
   scene.updateMatrixWorld(true);
-  for (const z of zones) for (let i = 0; i <= 24; i++) landing.push(z.mesh.localToWorld(z.curve.getPointAt(i / 24).clone()));
+  for (const z of zones) for (let i = 0; i <= 24; i++) landing.push(z.curve.getPointAt(i / 24));
   const vtmp = new THREE.Vector3();
   const toScreen = (v) => { vtmp.copy(v).project(camera); return [(vtmp.x + 1) / 2 * flowW, (1 - vtmp.y) / 2 * flowH, vtmp.z < 1]; };
   const sample = document.createElement("canvas");
   const G = 26;
   sample.width = sample.height = G;
   const sx2 = sample.getContext("2d", { willReadFrequently: true });
-  function burst(now) {
+  /* the cover's pixels, where they start and where they land. `scale` is what the cover is drawn at right now */
+  function breakUp(scale = 1) {
     sizeFlow();
-    const host = flowCv.getBoundingClientRect(), r = coverImg.getBoundingClientRect();
-    parts.length = 0; arrived = 0;
-    if (!coverImg.naturalWidth || !r.width) { burstT = now; return; }
+    const host = flowCv.getBoundingClientRect(), f = coverFig.getBoundingClientRect(), q = coverImg.getBoundingClientRect();
+    const mx = f.left + f.width / 2, my = f.top + f.height / 2, r = { left: mx + (q.left - mx) / scale, top: my + (q.top - my) / scale, width: q.width / scale, height: q.height / scale };
+    parts.length = 0;
+    if (!coverImg.naturalWidth || !r.width) return;
     sx2.drawImage(coverImg, 0, 0, G, G);
     const px = sx2.getImageData(0, 0, G, G).data;
     for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
@@ -701,65 +690,57 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
         delay: Math.random() * 0.35 + (Math.hypot(i - G / 2, j - G / 2) / G) * 0.3,
         dur: 0.85 + Math.random() * 0.6,
         bend: (Math.random() - 0.5) * 0.9,
-        c: `${Math.min(255, R0 * k) | 0},${Math.min(255, G0 * k) | 0},${Math.min(255, B0 * k) | 0}`,
-        done: false
+        c: `${Math.min(255, R0 * k) | 0},${Math.min(255, G0 * k) | 0},${Math.min(255, B0 * k) | 0}`
       });
     }
-    burstT = now;
-    fx.clearRect(0, 0, flowW, flowH);
+    for (const p of parts) p.c = `rgb(${p.c})`;
   }
   const ease3 = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
-  function stepFlow(now) {
-    if (burstT < 0) return;
-    const t = (now - burstT) / 1000;
-    fx.globalCompositeOperation = "destination-out";
-    fx.fillStyle = `rgba(0,0,0,${t < 2.2 ? 0.22 : 0.5})`;
-    fx.fillRect(0, 0, flowW, flowH);
+  const FLOW_S = 2.35;   /* seconds from the first pixel leaving to the last one landed */
+  const arrivedAt = (t) => { if (t >= FLOW_S - 0.25 || !parts.length) return smooth(0, FLOW_S - 0.25, t); let n = 0; for (const p of parts) if (t >= p.delay + p.dur) n++; return n / parts.length; };
+  /* the stream as it stands at time t, drawn from nothing every time, so it runs backwards as well as forwards */
+  function drawFlow(t) {
+    if (t === flowAt) return;
+    flowAt = t; fx.clearRect(0, 0, flowW, flowH);
+    if (t <= 0 || t >= FLOW_S) return;
     fx.globalCompositeOperation = "lighter";
-    let landed = 0;
+    const size = FLOW_SCALE / 0.6;
     for (const p of parts) {
-      const u = Math.max(0, Math.min(1, (t - p.delay) / p.dur));
-      if (u >= 1) { landed++; if (!p.done) { p.done = true; p.flash = t; } }
+      const u = (t - p.delay) / p.dur;
+      if (u <= 0) continue;
       const [tx, ty] = toScreen(p.to);
-      const e = ease3(u);
-      /* a curved stream: the control point swings off the straight line, so the colour swirls in */
+      fx.fillStyle = p.c;
+      if (u >= 1) {
+        const f = (t - p.delay - p.dur) / 0.25; if (f >= 1) continue;
+        const q = 5.6 * size; fx.globalAlpha = 0.5 * (1 - f); fx.fillRect(tx - q / 2, ty - q / 2, q, q); continue;
+      }
+      /* a curved stream: the control point swings off the straight line, so the colour swirls in. Two echoes make its tail */
       const mx = (p.sx + tx) / 2 - (ty - p.sy) * p.bend, my = (p.sy + ty) / 2 + (tx - p.sx) * p.bend;
-      const x = (1 - e) * (1 - e) * p.sx + 2 * (1 - e) * e * mx + e * e * tx;
-      const y = (1 - e) * (1 - e) * p.sy + 2 * (1 - e) * e * my + e * e * ty;
-      if (!p.done) {
-        fx.fillStyle = `rgba(${p.c},${u > 0 ? 0.55 : 0.0})`;
-        fx.beginPath(); fx.arc(x, y, (1.4 + 1.2 * (1 - e)) * (FLOW_SCALE / 0.6) * 1.6, 0, 6.2832); fx.fill();
-      } else if (t - p.flash < 0.25) {
-        fx.fillStyle = `rgba(${p.c},${0.5 * (1 - (t - p.flash) / 0.25)})`;
-        fx.beginPath(); fx.arc(tx, ty, 3.2 * (FLOW_SCALE / 0.6), 0, 6.2832); fx.fill();
+      for (let k = 0; k < 3; k++) {
+        const v = u - k * 0.035; if (v <= 0) break;
+        const e = ease3(v), x = (1 - e) * (1 - e) * p.sx + 2 * (1 - e) * e * mx + e * e * tx, y = (1 - e) * (1 - e) * p.sy + 2 * (1 - e) * e * my + e * e * ty;
+        const q = (1.4 + 1.2 * (1 - e)) * size * (2.8 - k * 0.5); fx.globalAlpha = 0.6 - k * 0.2; fx.fillRect(x - q / 2, y - q / 2, q, q);
       }
     }
-    fx.globalCompositeOperation = "source-over";
-    arrived = parts.length ? landed / parts.length : 1;
-    if (t > 3.2) { burstT = -1; fx.clearRect(0, 0, flowW, flowH); }
+    fx.globalAlpha = 1; fx.globalCompositeOperation = "source-over";
   }
 
-  /* the three albums: cover detent, then drop detent (raw scroll progress) */
-  /* two albums per pass, drawn at random from the pairs whose covers look nothing alike:
-     contrast = hue distance (0–1) + 1.5 × saturation difference, kept if ≥ 0.5 */
-  const ALBUMS = [0, 3];
-  const COVER_AT = [0.22, 0.48], DROP_AT = [0.32, 0.58];
-  let pairArmed = false;
-  function pickPair() {
-    const T = bus() && bus().tracks;
-    if (!T) return;
-    const pairs = [];
-    for (let a = 0; a < T.length; a++) for (let b = a + 1; b < T.length; b++) {
+  /* two albums: the one you arrive in and the one that takes over, drawn from the pairs whose covers look nothing alike:
+     contrast = hue distance (0–1) + 1.5 × saturation difference, kept if ≥ 0.5. The second one gets taken apart in act two,
+     so it comes from the songs where every part of the engine has something to show. */
+  const ALBUMS = [0, 3], FOLLOW = [1, 3];
+  function pickPair(first) {
+    const T = bus().tracks, pairs = [];
+    for (let a = 0; a < T.length; a++) for (let b = 0; b < T.length; b++) {
+      if (a === b || !FOLLOW.includes(b) || (first >= 0 && a !== first)) continue;
       const dh = Math.abs(T[a].hue - T[b].hue), hd = Math.min(dh, 360 - dh) / 180;
       if (hd + 1.5 * Math.abs(T[a].sat - T[b].sat) >= 0.5) pairs.push([a, b]);
     }
-    const pr = pairs[(Math.random() * pairs.length) | 0];
-    if (!pr) return;
-    if (Math.random() < 0.5) pr.reverse();
-    ALBUMS[0] = pr[0]; ALBUMS[1] = pr[1];
+    [ALBUMS[0], ALBUMS[1]] = pairs[(Math.random() * pairs.length) | 0] || [first >= 0 ? first : 0, first === 3 ? 0 : 3];
   }
-  let stage = -1, dropped = false, phase = "none", filt = 0.3, capTimer = 0;
+  let playing = -1, filt = 1;
   window.__raveFilter = filt;
+  /* the preview shows its covers on a timer; on the page the scroll does it */
   function showCover(i, on) {
     const t = bus() && bus().tracks ? bus().tracks[i] : null;
     if (on && t) {
@@ -768,129 +749,205 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
       coverFig.classList.remove("burst"); coverFig.classList.add("show");
     } else coverFig.classList.remove("show");
   }
-  function caption(text, ms) {
-    clearTimeout(capTimer);
-    if (!text) { capW.classList.remove("on"); return; }
-    capW.textContent = text; capW.classList.add("on");
-    if (ms) capTimer = setTimeout(() => capW.classList.remove("on"), ms);
-  }
   const dropOf = (i) => { const R = bus(); return (R && R.tracks && R.tracks[i] && R.tracks[i].drop) || 6; };
-  function stepStage(now, p) {
+  /* the recording drives the light; the song rides on top of it once the visitor asks for sound */
+  function cue(i, at) {
     const R = bus();
-    /* on the way in, the muffled music is already the first album, so the cover doesn't change the song */
-    /* a fresh pair every time you come in from above */
-    if (p <= 0.001) pairArmed = false;
-    if (!pairArmed && stage < 0 && p < COVER_AT[0] && R && R.tracks) { pairArmed = true; pickPair(); }
-    if (stage < 0 && p < COVER_AT[0] && R && R.on && R.play && R.index !== ALBUMS[0]) { R.setLoop(true); R.play(ALBUMS[0], 0); }
-    let k = -1;
-    for (let j = 0; j < ALBUMS.length; j++) if (latch("c" + j, p, COVER_AT[j])) k = j;
-    const d = k >= 0 && latch("d" + k, p, DROP_AT[k]);
-    if (k === stage && d === dropped) return;
-    const forwardDrop = k === stage && d && !dropped;
-    const albumChanged = k !== stage;
-    stage = k; dropped = d;
-    if (k < 0) { phase = "none"; showCover(0, false); caption(""); if (R && R.setLoop) R.setLoop(false); return; }
-    const i = ALBUMS[k];
-    if (R && R.setLoop) R.setLoop(true);
-    if (!d) {
-      /* dead cabin: the cover alone, the build-up playing behind glass */
-      phase = "dead"; burstT = -1; fx.clearRect(0, 0, flowW, flowH);
-      showCover(i, true);
-      caption(k === 0 ? "Every album has a world." : "");
-      /* already playing this album's build-up (from the approach)? let it run instead of jumping */
-      const t = R && R.time ? R.time()[0] : 0;
-      if (R && R.play && !(R.index === i && R.on && (albumChanged || t < dropOf(i) - 1))) R.play(i, Math.max(0, dropOf(i) - 5));
-      return;
+    R.setLoop(true); R.play(i, at);
+    if (!R.on) R.ghostPlay(i);
+  }
+  let resume = false, at = 0;
+  const inOut = (q, a, b, c, d) => Math.min(smooth(a, b, q), 1 - smooth(c, d, q));
+  const LINES = [["Every album has a world.", 0.6, 0.86, 1.08, 1.3, 1], ["Rave Mode puts you in it.", 1.68, 1.88, 2.12, 2.32, 2], ["Hold that beat.", 2.56, 2.78, 9, 10, 3]];
+  let line = null, world = 1;
+  /* the page at q: 0 the cabin, 1 the cover, 2 the drop, 3 the freeze */
+  function pose(q) {
+    const R = bus();
+    if (!R || !R.tracks) return;
+    if (playing < 0) {
+      pickPair(R.ghost && act0 >= 0 ? act : -1);
+      const t = R.tracks[ALBUMS[1]]; coverImg.src = t.cover; coverTitle.textContent = t.title; coverArtist.textContent = t.artist;
+      window.__cabin.track = ALBUMS[1]; coverFig.style.transition = "none"; coverFig.classList.remove("burst", "show");
+      playing = ALBUMS[0]; if (!R.ghost) cue(playing, dropOf(playing)); else R.play(playing, dropOf(playing));
     }
-    phase = "world";
-    if (forwardDrop) {
-      /* the drop: the cover breaks into the cabin, and the song jumps to its drop with it */
-      burst(now);
-      coverFig.classList.add("burst"); coverFig.classList.remove("show");
-      if (R && R.play) R.play(i, Math.max(0, dropOf(i) - 0.08));
-      if (k === 0) caption("Rave Mode puts you in it.", 3600); else caption("");
-      if (window.__detentLock) window.__detentLock(section, DROP_AT[k] + 0.005, 1400);
-    } else {
-      /* arrived here backwards or by a jump: the album's world is already on */
-      arrived = 1; burstT = -1;
-      showCover(i, false); caption("");
-      if (albumChanged && R && R.play) R.play(i, dropOf(i));
+    /* sound: the songs change over while the cabin is dark, and the new one jumps to its drop as its cover breaks up */
+    const want = ALBUMS[q < 0.7 ? 0 : 1];
+    if (want !== playing) { playing = want; cue(want, Math.max(0, dropOf(want) - (q > 0.7 && q < 1.3 ? 5 : 0))); }
+    if (at < 1.3 && q >= 1.3 && R.on && R.time()[0] < dropOf(playing) - 0.1) R.play(playing, dropOf(playing) - 0.08);
+    if (q >= 2.4 !== frozen) {
+      frozen = !frozen;
+      if (frozen) { resume = R.on; setTimeout(() => { if (frozen && R.on) R.toggle(); }, 420); }
+      else if (resume && !R.on) { resume = false; R.toggle(); }
     }
+    if (!R.on && !R.ghost && !frozen) R.ghostPlay(playing);
+    at = q;
+
+    /* the opening words leave, the cover comes and goes */
+    const lead = 1 - smooth(0.06, 0.34, q), veil = inOut(q, 0.4, 0.85, 1.08, 1.46), cover = inOut(q, 0.42, 0.8, 1.1, 1.44);
+    put(section, "--lead", lead.toFixed(3)); put(section, "--veil", veil.toFixed(3)); put(section, "--snd", (1 - smooth(2.2, 2.45, q)).toFixed(3));
+    if (goRow.inert !== lead < 0.5) goRow.inert = lead < 0.5;
+    const scale = q < 1 ? 0.92 + 0.08 * smooth(0.42, 0.9, q) : 1 + 0.16 * smooth(1.08, 1.44, q);
+    put(coverFig, "opacity", cover.toFixed(3)); put(coverFig, "scale", scale.toFixed(4)); put(coverFig, "visibility", cover > 0 ? "visible" : "hidden");
+    if (q > 1.02 && q < 2) {
+      const key = playing + "|" + flowW + "|" + flowH + "|" + coverImg.naturalWidth + "|" + document.body.classList.contains("sound-on");
+      if (key !== flowKey) { breakUp(scale); flowKey = key; flowAt = -1; }
+    }
+    const t = FLOW_S * Math.max(0, Math.min(1, (q - 1.08) / 0.8));
+    put(flowCv, "visibility", t > 0 && t < FLOW_S ? "visible" : "hidden"); drawFlow(t);
+    world = q <= 1 ? 1 - smooth(0.2, 0.62, q) : arrivedAt(t);
+
+    let l = null, a = 0; for (const c of LINES) { const v = inOut(q, c[1], c[2], c[3], c[4]); if (v > a) { a = v; l = c; } }
+    if (l && l !== line) { line = l; capW.textContent = l[0]; section.dataset.stage = l[5]; }
+    put(capW, "opacity", a.toFixed(3)); put(capW, "visibility", a > 0 ? "visible" : "hidden");
+    if (l) put(capW, "translate", `0 ${((l[5] - q) * 70).toFixed(1)}px`);
+
+    /* the freeze: the beat holds, the surfaces go, then the light lets go of the car */
+    fz = Math.max(0, Math.min(1, (q - 2.2) / 0.52)); lift = liftOf(q);
+    if (q > 1.4) drawEdges();
+  }
+  const liftOf = (q) => Math.max(0, Math.min(1, (q - 2.68) / 0.3));
+  const goRow = section.querySelector(".rv-go");
+
+  /* ---------------- the preview on the home page ----------------
+     Driving through the city with the cabin lit by the recorded frames. Every nine seconds another cover appears, breaks
+     into the cabin and becomes its light. Opening the project slows the car to a stop and leans in to the page's seat. */
+  const HOLD = 9, COVER = 1.5;
+  let speed = 0, act = 0, actT = COVER, act0 = -1, waved = false, inPv = !!pv;
+  const inPv0 = !!pv;
+  const nextCover = () => { const T = bus().tracks; let i = act; while (T.length > 1 && i === act) i = (i + 1) % T.length; return i; };
+  function stepPreview(now, dt) {
+    const R = bus();
+    if (!R || !R.tracks) return;
+    if (act0 < 0) { act0 = 0; act = 3; R.ghostPlay(act); actT = COVER; world = 1; waved = true; }
+    speed += (15 * pv.k * pv.k - speed) * (1 - Math.exp(-dt * 6));
+    for (const q of drive) q.o.position.z = (q.o.position.z + speed * dt) % q.len;
+    if (pv.k === 1 && pv.on) actT += dt;
+    if (actT > HOLD && pv.k === 1) { act = nextCover(); actT = 0; waved = false; showCover(act, true); }
+    if (!waved && (actT > COVER || pv.k < 1)) { waved = true; breakUp(); burstT = now; flowAt = -1; coverFig.classList.add("burst"); coverFig.classList.remove("show"); R.ghostPlay(act); }
   }
 
   /* ---------------- scroll + render loop ---------------- */
   let visible = false, frameN = 0;
-  new IntersectionObserver((e) => { visible = e[0].isIntersecting; if (visible) resize(); }, { rootMargin: "200px 0px" }).observe(section);
-  const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  function progress() {
-    const r = section.getBoundingClientRect();
-    const span = r.height - window.innerHeight;
-    return span > 0 ? Math.max(0, Math.min(1, -r.top / span)) : 0;
-  }
+  new IntersectionObserver((e) => { visible = e.at(-1).isIntersecting; if (visible) resize(); }, { rootMargin: "200px 0px" }).observe(section);
+  /* where the stage sits on the page, read once and again only after something moved it */
+  let stageRect = null;
+  const moved = () => { stageRect = null; };
+  new ResizeObserver(moved).observe(section); addEventListener("resize", moved); addEventListener("scroll", moved, { passive: true });
+  const stageEl = canvas.parentElement, stageNow = { getBoundingClientRect: () => stageRect || (stageRect = stageEl.getBoundingClientRect()) };
+  /* styles are written only when their value is new */
+  const styled = new Map();
+  const put = (el, prop, v) => { const k = el.id + prop; if (styled.get(k) !== v) { styled.set(k, v); el.style.setProperty(prop, v); } };
 
-  let last = 0, holdNow = 0, slowAcc = 0, slowN = 0;
+  /* where every LED of the strip sits on screen right now, for the lift */
+  const ledAt = [];
+  for (const z of zones.slice(0, 5)) z.idx.forEach((id, i) => { ledAt[id] = z.curve.getPointAt((i + 0.5) / z.idx.length); });
+  const v2 = new THREE.Vector3();
+  window.__cabin = {
+    track: 0, show, liftOf,
+    leds: () => { const r = canvas.getBoundingClientRect(); return ledAt.map((p) => { v2.copy(p).project(camera); return [r.left + (v2.x + 1) / 2 * r.width, r.top + (1 - v2.y) / 2 * r.height]; }); }
+  };
+  if (window.requestIdleCallback) requestIdleCallback(() => { if (!pv || pv.k < 1) drawEdges(); }, { timeout: 4000 });
+
+  let parked = false, vw0 = 0, vh0 = 0, drawn = false;
+  let last = 0, holdNow = 0, rested = false;
   const PAPER = new THREE.Color("#ebe8de"), NIGHT = new THREE.Color("#060608");
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = last ? Math.min(0.25, (now - last) / 1000) : 0.016;
-    /* if frames still run long, step the render density down (never below 0.75), once per second at most */
-    if (last) { slowAcc += dt > 0.024 ? 1 : 0; slowN++; }
-    if (slowN >= 60) {
-      if (slowAcc > 24 && dprCap > 0.76) { dprCap = Math.max(0.75, dprCap - 0.2); renderer.setPixelRatio(dprCap); resize(); }
-      slowAcc = 0; slowN = 0;
-    }
     last = now;
+    if (pv && !pv.tick(now)) return;
+    if (pv && pv.k > 0) {
+      if (!inPv) { inPv = true; act0 = -1; playing = -1; at = 0; frozen = false; fz = lift = 0; burstT = -1; drawFlow(0);
+        for (const [k, v] of [["--lead", "1"], ["--veil", "0"], ["--snd", "1"]]) put(section, k, v);
+        put(capW, "opacity", "0"); goRow.inert = false;
+        for (const k of ["opacity", "scale", "visibility", "transition"]) { coverFig.style.removeProperty(k); styled.delete(coverFig.id + k); }
+        showCover(0, false); }
+      if (!parked) { parked = true; pv.park(); world = 1; }
+      visible = true;
+    }
     if (!visible) return;
-    const target = reduceMotion ? 0.58 : progress();
-    stepLegs(target, dt);
-    const camT = reduceMotion ? 0.5 : camParam();
-    window.__carShown = camT;
-    const P = pose(camT);
-    camera.position.set(P.x, P.y, P.z);
-    camera.rotation.set(THREE.MathUtils.degToRad(P.pitch), THREE.MathUtils.degToRad(P.yaw), 0);
+    const inside = !(pv && pv.k > 0), q = inside ? window.__chapters.q(section) : 0;
+    if (inside) pose(q);
+    window.__carShown = 0.5;
+    const cold = smooth(0, 1, fz);
+    camera.position.set(SEAT.x, SEAT.y, SEAT.z);
+    camera.rotation.set(THREE.MathUtils.degToRad(SEAT.pitch), 0, 0);
 
     /* the cabin's sky follows the page colour, so nothing reads as an edge on the way in or out */
+    if (pv && pv.k > 0) {
+      const b = pv.box(stageNow), k = pv.k, sway = k * (pv.reduce ? 0 : 1);
+      pv.take(canvas, b);
+      if (vw0 !== b.vw || vh0 !== b.vh) { vw0 = b.vw; vh0 = b.vh; sizeFlow(); }
+      const pageFov = (b.stage.width / b.stage.height < 0.8 ? 96 : b.stage.width / b.stage.height < 1.2 ? 86 : 76) + 14;
+      camera.fov = pageFov + (78 - pageFov) * k;
+      camera.position.x += -0.1 * S * k + (Math.sin(pv.t * 0.31) * 0.05 + pv.mx * 0.06) * sway;
+      camera.position.y += (0.03 + Math.sin(pv.t * 7.1) * 0.0016 + Math.sin(pv.t * 0.47) * 0.012) * sway;
+      camera.position.z += -0.14 * k;
+      camera.rotation.y += -0.16 * S * k + (Math.sin(pv.t * 0.23) * 0.1 - pv.mx * 0.09) * sway;
+      camera.rotation.x += -0.035 * k - pv.my * 0.05 * sway;
+      camera.rotation.z = Math.sin(pv.t * 0.41) * 0.008 * sway;
+      pv.lens(camera, b);
+      coverFig.style.left = b.x + b.w / 2 + "px"; coverFig.style.top = b.y + b.h * 0.52 + "px";
+      stepPreview(now, dt);
+    } else if (inPv) {
+      inPv = false; parked = false; vw0 = 0; pv.give(canvas); camera.clearViewOffset(); coverFig.style.left = coverFig.style.top = ""; holdFov = 1; resize();
+    }
     const dk = parseFloat(document.documentElement.style.getPropertyValue("--dk")) || 0;
     scene.background.copy(PAPER).lerp(NIGHT, dk);
     scene.fog.color.copy(scene.background);
-    const hold = smooth(0.85, 1, legIn) * (1 - smooth(0, 0.25, legOut));
-    holdNow = hold;
-    section.style.setProperty("--hold", hold.toFixed(3));
-    section.classList.toggle("holding", hold > 0.02);
-    /* entry captions, then the albums */
-    /* "Built for my desk." while outside; "Made for a car." only once the camera has settled between the seats */
-    const secTop = section.getBoundingClientRect().top;
-    capA.classList.toggle("on", secTop < innerHeight * 0.3 && target < ENTRY_TRIP + 0.06 && legIn < 0.55 && !(inOn === false && legIn > 0.05));
-    capB.classList.toggle("on", legIn >= 0.98 && legOut === 0 && target < COVER_AT[0] - 0.008);
-    /* the climb out ends in the dark street: close the sheet on a line instead of an empty frame */
-    if (capE) capE.classList.toggle("on", legOut > 0.7 && target < 0.985);
-    stepStage(now, target);
-    const inWorld = phase === "world";
-    /* the cabin lights as the colour lands, and fades back to the dome light between albums */
-    const wt = inWorld ? (burstT >= 0 ? arrived : 1) : 0;
-    world += (wt - world) * (1 - Math.exp(-dt * (inWorld ? 5 : 3.2)));
-    domeOn += ((stage >= 0 || legIn < 1 ? 1 : 0) - domeOn) * (1 - Math.exp(-dt * 3));
-    /* behind glass while the cover waits; wide open from the drop on */
-    /* muffled from the moment you approach until the first drop, muffled again at every new cover,
-       wide open only once a cover has broken into the cabin (and on the way out) */
-    filt += ((inWorld || legOut > 0 ? 1 : 0.3) - filt) * (1 - Math.exp(-dt * (inWorld ? 16 : 3)));
+    scene.fog.density = 0.011 + 9 * cold ** 3 + 70 * cold ** 8; /* the last push reaches the seats at the visitor's elbows */
+    if (edgeMat) { edgeMat.opacity = 0.55 * cold * (1 - 0.72 * lift); edges.visible = cold > 0.01; }
+    holdNow = 1 - cold;
+    put(section, "--hold", (pv && pv.k > 0 ? 1 : 1 - cold).toFixed(3));
+    if (section.classList.contains("holding") !== cold < 0.98) section.classList.toggle("holding");
+    if (bus()) takeFrame(bus().engine, dt, inside ? smooth(2.12, 2.38, q) : 0);
+    if (!inside) {
+      const t = burstT < 0 ? FLOW_S : (now - burstT) / 1000;
+      if (t >= FLOW_S) burstT = -1;
+      put(flowCv, "visibility", burstT >= 0 ? "visible" : "hidden"); drawFlow(Math.min(t, FLOW_S));
+      const wt = waved ? (burstT >= 0 ? arrivedAt(t) : 1) : 0;   /* the cabin lights as the colour lands, and dims before the next cover */
+      world += (wt - world) * (1 - Math.exp(-dt * (waved ? 5 : 3.2)));
+    }
+    domeOn += (1 - domeOn) * (1 - Math.exp(-dt * 3));
+    /* the song is muffled while its cover waits, wide open once it has broken into the cabin, and gone at the freeze */
+    filt += ((frozen ? 0 : inside ? 1 - 0.7 * inOut(q, 0.2, 0.6, 1.1, 1.4) : waved ? 1 : 0.3) - filt) * (1 - Math.exp(-dt * 12));
     window.__raveFilter = filt;
-    /* the glow lets go during the second half of the climb out, and is always gone before the section unpins */
-    const leave = Math.min(1 - smooth(0.45, 0.95, legOut), 1 - smooth(0.97, 0.995, target));
-    flowCv.style.opacity = (Math.min(1, dk * 1.4) * leave).toFixed(3);
-    stepFlow(now);
-    edgeEl.style.opacity = (world * leave * Math.min(1, dk * 1.4) * (0.3 + 0.4 * liveBass)).toFixed(3);
+    const leave = 1 - cold;
+    put(flowCv, "opacity", (Math.min(1, dk * 1.4) * leave).toFixed(2));
+    put(edgeEl, "opacity", (world * leave * Math.min(1, dk * 1.4) * (0.3 + 0.4 * liveBass)).toFixed(2));
     if ((frameN & 7) === 0 && bus()) {
       const c = bus().engine.cur, css = (q) => `rgb(${q[0] | 0},${q[1] | 0},${q[2] | 0})`;
-      edgeEl.style.setProperty("--g1", css(c[0])); edgeEl.style.setProperty("--g2", css(c[1])); edgeEl.style.setProperty("--g3", css(c[2]));
+      put(edgeEl, "--g1", css(c[0])); put(edgeEl, "--g2", css(c[1])); put(edgeEl, "--g3", css(c[2]));
     }
-    const hf = smooth(0.55, 1, legIn) * (1 - smooth(0, 0.4, legOut));
-    if (Math.abs(hf - holdFov) > 0.002) { holdFov = hf; camera.fov = baseFov + 14 * hf; camera.updateProjectionMatrix(); }
+    if (!(pv && pv.k > 0) && holdFov !== 1) { holdFov = 1; camera.fov = baseFov + 14; camera.updateProjectionMatrix(); }
 
     updateLights();
-    if ((frameN++ & 1) === 0) drawScreen();
-    if (frameN % 30 === 1) drawCluster();
-    composer.render();
+    if (frameN++ % 6 === 0) { drawScreen(); drawCluster(); }
+    const resized = pv && pv.k > 0 ? fitBuffers(vw0, vh0) : fitBuffers(cw, ch), still = lift === 1 && fz === 1;
+    if (!still || !rested || resized) composer.render();   /* once the light has left, the line drawing doesn't change */
+    rested = still;
+    if (pv && (frameN > 1) && (!bus() || bus().lit || !("DecompressionStream" in window))) pv.ready();
+    if (!drawn && frameN > 1 && (!pv || !bus() || bus().lit || !("DecompressionStream" in window))) { drawn = true; dispatchEvent(new Event("cabin")); }   /* the rest of the page loads behind the first frame */
   }
+
+  /* every shader is compiled in the background before the first frame is drawn */
+  drawScreen(); drawCluster(); updateLights();
+  fitBuffers(cw || innerWidth, ch || innerHeight);
+  /* starts compiling everything in a scene for the buffer it will be drawn into; the promise settles when the GPU is done */
+  const eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const ahead = (sc, cam, target) => { renderer.setRenderTarget(target); const job = renderer.compileAsync(sc, cam); renderer.setRenderTarget(null); return job; };
+  const quads = (mats) => { const sc = new THREE.Scene(), g = new THREE.PlaneGeometry(2, 2); for (const m of mats) sc.add(new THREE.Mesh(g, m)); return sc; };
+  try {
+    const out = composer.passes[2];
+    out._outputColorSpace = renderer.outputColorSpace; out._toneMapping = renderer.toneMapping; out.material.defines = { SRGB_TRANSFER: "", ACES_FILMIC_TONE_MAPPING: "" };
+    await breathe();
+    const jobs = [ahead(scene, camera, composer.renderTarget1)];
+    await breathe();
+    jobs.push(ahead(quads([bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]), eye, composer.renderTarget1));
+    await breathe();
+    jobs.push(ahead(quads([out.material]), eye, null));
+    await Promise.all(jobs);
+    for (const t of [quilt.bumpMap, asphalt, scrTex, cluTex, dot]) { renderer.initTexture(t); await breathe(); }
+  } catch (err) { console.warn("Rave Mode: shaders will compile as they are used", err); }
   requestAnimationFrame(frame);
 }
