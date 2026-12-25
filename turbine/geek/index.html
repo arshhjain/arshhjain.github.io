@@ -26,11 +26,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../css/style.css?v=2612251430">
-<link rel="stylesheet" href="../../css/pages.css?v=2612251430">
-<link rel="stylesheet" href="../../lecturelens/geek.css?v=2612251430">
-<link rel="stylesheet" href="../tgeek.css?v=2612251430">
-<link rel="stylesheet" href="../../css/deep.css?v=2612251430">
+<link rel="stylesheet" href="../../css/style.css?v=2612251530">
+<link rel="stylesheet" href="../../css/pages.css?v=2612251530">
+<link rel="stylesheet" href="../../lecturelens/geek.css?v=2612251530">
+<link rel="stylesheet" href="../tgeek.css?v=2612251530">
+<link rel="stylesheet" href="../../css/deep.css?v=2612251530">
 </head>
 <body class="geek">
 <a class="skip" href="#s0">Skip to the first sheet</a>
@@ -38,6 +38,7 @@
 <header class="topbar">
   <a class="mark" href="../">← Back to the project<span>/DWG 002 DETAIL SET</span></a>
   <nav>
+    <a class="to-list" href="#sheets">All sheets</a>
     <a href="#s2">Labels</a>
     <a href="#s3">Split</a>
     <a href="#s5">Ablation</a>
@@ -49,7 +50,7 @@
 <main>
 
 <!-- ============ COVER ============ -->
-<section class="cover">
+<section class="cover" id="sheets">
 
     <div class="cover-copy">
       <h1 class="cover-h">Turbine Blade Triage, taken apart</h1>
@@ -169,7 +170,7 @@
       <p>Every cell on the right is one of the 1,065 real frames, in order. Flip to a per-image shuffle and count the neighbours that leak.</p>
     </div>
     <figure class="fig">
-      <figcaption class="fig-cap">FIG 002.3-A — 1,065 FRAMES · <button class="chip on" id="splitGroup">GROUP SPLIT · SHIPPED</button><button class="chip" id="splitRandom">PER-IMAGE SHUFFLE</button><span class="try">FLIP · RE-ROLL</span></figcaption>
+      <figcaption class="fig-cap">FIG 002.3-A — 1,065 FRAMES<button class="chip on" id="splitGroup">GROUP SPLIT · SHIPPED</button><button class="chip" id="splitRandom">PER-IMAGE SHUFFLE</button><span class="try">FLIP · RE-ROLL</span></figcaption>
       <canvas class="frames" id="framesCv" width="520" height="300" aria-label="Frames coloured by split"></canvas>
       <p class="split-key"><span><i class="k-tr"></i>train</span><span><i class="k-va"></i>val</span><span><i class="k-te"></i>test</span><span><i class="k-leak"></i>test frame with a neighbour in train</span></p>
       <div class="split-out">
@@ -198,7 +199,7 @@
       <p>The whole network is fine-tuned end to end: AdamW at 3e-4, cosine down to 1e-6, 12 epochs, batch 16, seed 42. About five minutes on a laptop RTX 3050.</p>
     </div>
     <figure class="fig">
-      <figcaption class="fig-cap">FIG 002.4-A — FORWARD PASS · <button class="chip" data-v="A">A</button><button class="chip" data-v="B">B</button><button class="chip on" data-v="C">C</button><span class="try">SWITCH VARIANT</span></figcaption>
+      <figcaption class="fig-cap">FIG 002.4-A — FORWARD PASS<span class="chip-row"><button class="chip" data-v="A">A</button><button class="chip" data-v="B">B</button><button class="chip on" data-v="C">C</button></span><span class="try">SWITCH VARIANT</span></figcaption>
       <svg class="arch" id="arch" viewBox="0 0 460 540" role="img" aria-label="Network diagram"></svg>
       <p class="fig-note" id="archNote"></p>
     </figure>
@@ -234,7 +235,7 @@
         </table>
       </figure>
       <figure class="fig">
-        <figcaption class="fig-cap">FIG 002.5-B — EXACT McNEMAR · <button class="chip on" id="mcCA">C vs A · 4–2</button><button class="chip" id="mcBA">B vs A · 3–2</button><span class="try">DRAG EITHER BAR</span></figcaption>
+        <figcaption class="fig-cap">FIG 002.5-B — EXACT McNEMAR<button class="chip on" id="mcCA">C vs A · 4–2</button><button class="chip" id="mcBA">B vs A · 3–2</button><span class="try">DRAG EITHER BAR</span></figcaption>
         <svg class="mc" id="mcSvg" viewBox="0 0 520 170" role="group" aria-label="Discordant pairs"></svg>
         <div class="mc-out"><div><small>p (TWO-SIDED)</small><b id="mcP">0.69</b></div><p id="mcVerdict"></p></div>
       </figure>
@@ -261,7 +262,7 @@
         <div class="mae" id="mae"></div>
       </figure>
       <figure class="fig">
-        <figcaption class="fig-cap">FIG 002.6-B — TRUE vs PREDICTED LEVEL · <button class="chip" id="sevUnder">SHOW UNDER-CALLS</button><span class="try">HOVER A CELL</span></figcaption>
+        <figcaption class="fig-cap">FIG 002.6-B — TRUE vs PREDICTED LEVEL<button class="chip" id="sevUnder">SHOW UNDER-CALLS</button><span class="try">HOVER A CELL</span></figcaption>
         <div class="sevcm" id="sevcm"></div>
         <p class="fig-note" id="sevNote">Rows are the true level, columns the predicted level. 159 test images.</p>
       </figure>
@@ -375,8 +376,8 @@
   <p class="credit">Blade photos: <a href="https://doi.org/10.6084/m9.figshare.30210175" target="_blank" rel="noopener">Lipeng Ji, Junjie Cheng and Shilong Wu</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Resized and cropped here. The heatmaps are the model's, and the severity levels are mine.</p>
 </footer>
 
-<script src="../geek.js?v=2612251430"></script>
-<script src="../../js/detail.js?v=2612251430" defer></script>
-<script src="../../js/cursor.js?v=2612251430" defer></script>
+<script src="../geek.js?v=2612251530"></script>
+<script src="../../js/detail.js?v=2612251530" defer></script>
+<script src="../../js/cursor.js?v=2612251530" defer></script>
 </body>
 </html>

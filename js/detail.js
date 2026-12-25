@@ -22,6 +22,10 @@
   /* the hints on the figures say what a finger can do */
   if (matchMedia("(hover: none)").matches) for (const el of document.querySelectorAll(".try")) el.textContent = el.textContent.replace(/HOVER/g, "TAP").replace(/Hover/g, "Tap").replace(/hover/g, "tap").replace(/CLICK/g, "TAP").replace(/Click/g, "Tap").replace(/click/g, "tap");
 
+  /* words shorter than the window can wait beside a taller figure */
+  const fit = () => { for (const c of document.querySelectorAll(".sheet-body:not(.single) > .copy")) c.classList.toggle("stay", c.offsetHeight < innerHeight - 110); };
+  fit(); addEventListener("resize", fit); if (document.fonts) document.fonts.ready.then(fit);
+
   /* the top bar shows which sheet is being read; a sheet that isn't in the bar marks nothing */
   const marks = [...document.querySelectorAll(".topbar nav a")].map((a) => ({ a, el: document.getElementById(a.hash.slice(1)) })).filter((m) => m.el);
   const sheets = [...document.querySelectorAll(".sheet")];

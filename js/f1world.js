@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { measure, predict, curve, handles, resample } from "./f1measure.js?v=2612251430";
+import { measure, predict, curve, handles, resample } from "./f1measure.js?v=2612251530";
 
 /* DWG 003: one 3D world for the whole page, and for the preview behind the home index.
    js/chapters.js owns the scroll and gives one number: 0 Las Vegas beside Monaco, 1 one pass up close, 2 all 28
@@ -8,7 +8,7 @@ import { measure, predict, curve, handles, resample } from "./f1measure.js?v=261
    Real: outlines and heights (x3), every car's position (F1 timing), every pass, every score. Not real, and labelled
    so: the cars on a drawn circuit. In the preview (js/pv.js) the same world cycles through four circuits on its own. */
 const sec = document.getElementById("f1"), $ = (id) => document.getElementById(id);
-const pv = window.__pv || null, V = "?v=2612251430";
+const pv = window.__pv || null, V = "?v=2612251530";
 const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

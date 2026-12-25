@@ -26,11 +26,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../css/style.css?v=2612251430">
-<link rel="stylesheet" href="../../css/pages.css?v=2612251430">
-<link rel="stylesheet" href="../../lecturelens/geek.css?v=2612251430">
-<link rel="stylesheet" href="../fgeek.css?v=2612251430">
-<link rel="stylesheet" href="../../css/deep.css?v=2612251430">
+<link rel="stylesheet" href="../../css/style.css?v=2612251530">
+<link rel="stylesheet" href="../../css/pages.css?v=2612251530">
+<link rel="stylesheet" href="../../lecturelens/geek.css?v=2612251530">
+<link rel="stylesheet" href="../fgeek.css?v=2612251530">
+<link rel="stylesheet" href="../../css/deep.css?v=2612251530">
 </head>
 <body class="geek">
 <a class="skip" href="#s0">Skip to the first sheet</a>
@@ -38,6 +38,7 @@
 <header class="topbar">
   <a class="mark" href="../">← Back to the project<span>/DWG 003 DETAIL SET</span></a>
   <nav>
+    <a class="to-list" href="#sheets">All sheets</a>
     <a href="#s1">A pass</a>
     <a href="#s2">Fake races</a>
     <a href="#s3">Pit stops</a>
@@ -49,7 +50,7 @@
 <main>
 
 <!-- ============ COVER ============ -->
-<section class="cover">
+<section class="cover" id="sheets">
 
     <div class="cover-copy">
       <h1 class="cover-h">F1 Augury, taken apart</h1>
@@ -107,8 +108,8 @@
       <p>V2 looks at pairs instead. A pair counts when their order flips from lap <i>n−1</i> to lap <i>n</i>, neither car pitted on either lap, and the track was green on both (no safety car, VSC or red flag). A retirement never counts, because the retired car has no position to swap.</p>
     </div>
     <figure class="fig fig-wide">
-      <figcaption class="fig-cap">FIG 003.1-A — LAP CHART · <span id="lcRaces"></span> · <button class="chip on" id="lcV2">V2 · PASSES</button><button class="chip" id="lcV1">V1 · POSITION GAINS</button><span class="try">PICK A RACE · FLIP · HOVER A LINE</span></figcaption>
-      <div class="lc-wrap"><svg id="lc" viewBox="0 0 1000 420" role="img" aria-label="Lap chart with counted overtakes marked"></svg></div>
+      <figcaption class="fig-cap">FIG 003.1-A — LAP CHART<span id="lcRaces"></span><button class="chip on" id="lcV2">V2 · PASSES</button><button class="chip" id="lcV1">V1 · POSITION GAINS</button><span class="try">PICK A RACE · FLIP · HOVER A LINE</span></figcaption>
+      <div class="lc-wrap pan"><svg id="lc" viewBox="0 0 1000 420" role="img" aria-label="Lap chart with counted overtakes marked"></svg></div>
       <div class="lc-read" aria-live="polite">
         <p><span>COUNTED</span><b id="lcN">—</b></p>
         <p><span>V1 SAID</span><b id="lcV1n">—</b></p>
@@ -118,7 +119,7 @@
       </div>
     </figure>
     <figure class="fig fig-wide" id="f1" style="--f1x:0">
-      <figcaption class="fig-cap">FIG 003.1-B — FOUR RACES, REPLAYED · <button class="chip on" data-race aria-pressed="true">MONACO 2024</button><button class="chip" data-race aria-pressed="false">HUNGARORING 2020</button><button class="chip" data-race aria-pressed="false">SPA 2022</button><button class="chip" data-race aria-pressed="false">LAS VEGAS 2023</button><span class="try">DRAG THE CHART TO REPLAY A LAP</span></figcaption>
+      <figcaption class="fig-cap">FIG 003.1-B — FOUR RACES, REPLAYED<button class="chip on" data-race aria-pressed="true">MONACO 2024</button><button class="chip" data-race aria-pressed="false">HUNGARORING 2020</button><button class="chip" data-race aria-pressed="false">SPA 2022</button><button class="chip" data-race aria-pressed="false">LAS VEGAS 2023</button><span class="try">DRAG THE CHART TO REPLAY A LAP</span></figcaption>
       <script type="application/json" id="f1Stops">[{"name": "Monaco", "avg": 6.8, "rank": "28th", "verdict": "PARADE"}, {"name": "Hungaroring", "avg": 24.9, "rank": "26th", "verdict": "FINE, I GUESS"}, {"name": "Spa", "avg": 33.5, "rank": "4th", "verdict": "A FIGHT"}, {"name": "Las Vegas", "avg": 66.0, "rank": "1st", "verdict": "CHAOS"}]</script>
       <div class="f1-stage" id="f1Stage">
         <div class="f1-scene" id="f1Scene">
@@ -190,7 +191,7 @@
       <p>Counting real passes cuts the link with pit stops from a correlation of 0.48 to 0.19. Some link should remain, since fresh tyres genuinely help cars pass.</p>
     </div>
     <figure class="fig">
-      <figcaption class="fig-cap">FIG 003.3-A — 131 RACES · <button class="chip" id="scV1">V1</button><button class="chip on" id="scV2">V2</button><span class="try">FLIP · HOVER A DOT</span></figcaption>
+      <figcaption class="fig-cap">FIG 003.3-A — 131 RACES<button class="chip" id="scV1">V1</button><button class="chip on" id="scV2">V2</button><span class="try">FLIP · HOVER A DOT</span></figcaption>
       <svg id="sc" viewBox="0 0 520 400" role="img" aria-label="Count per race against number of pit stops"></svg>
       <p class="sc-read" id="scRead" aria-live="polite">&nbsp;</p>
     </figure>
@@ -293,9 +294,9 @@
   <a class="sf-back" href="../"><small>← DWG 003</small>Back to F1 Augury</a>
 </footer>
 
-<script src="../geek.js?v=2612251430"></script>
-<script src="../replay.js?v=2612251430"></script>
-<script src="../../js/detail.js?v=2612251430" defer></script>
-<script src="../../js/cursor.js?v=2612251430" defer></script>
+<script src="../geek.js?v=2612251530"></script>
+<script src="../replay.js?v=2612251530"></script>
+<script src="../../js/detail.js?v=2612251530" defer></script>
+<script src="../../js/cursor.js?v=2612251530" defer></script>
 </body>
 </html>

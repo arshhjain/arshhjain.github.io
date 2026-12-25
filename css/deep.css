@@ -27,3 +27,32 @@
   .geek .reqs a { padding: 9px 10px; }
   .geek .rung .brk { padding: 9px 8px; }
 }
+
+/* the words stay beside a figure that is taller than they are (js/detail.js marks the ones that fit in the window) */
+@media (min-width: 901px) { .geek .sheet-body > .stay { position: sticky; top: 76px; } }
+
+.geek .sheet-body > *, .geek .fig, .pan { min-width: 0; }
+.geek .topbar .mark, .geek .topbar nav a { white-space: nowrap; }
+@media (max-width: 1000px) { .geek .mark span { display: none; } }
+.geek .terminal { box-shadow: none; }
+.chip-row { display: inline-flex; gap: 6px; }
+.geek .f1-tally, .geek .f1-tally + * { text-shadow: 0 0 4px var(--paper), 0 0 4px var(--paper), 0 0 8px var(--paper); }
+.geek .verdicts li span { white-space: nowrap; }
+
+@media (min-width: 560px) and (max-width: 900px) {
+  .geek .fail-view { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  .geek .thr-out { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  /* the bar keeps one link on a phone: back to the list of sheets */
+  .geek .topbar nav { display: flex; }
+  .geek .topbar nav a:not(.to-list) { display: none; }
+  .geek .topbar nav a { padding: 12px 0; margin: -12px 0; }
+  /* wide drawings keep a readable size and slide sideways, with the cut edge showing there is more */
+  .pan { overflow-x: auto; overscroll-behavior-x: contain; margin: 0 -16px; padding: 0 16px 10px; scrollbar-width: thin; }
+  .pan > svg { width: 760px !important; max-width: none; }
+  .geek .scores div.win::after { position: static; display: block; margin: 6px 0 2px; letter-spacing: .06em; }
+  .geek .doors { height: 280px; }
+  .geek .door span { min-height: 112px; writing-mode: vertical-rl; align-items: center; justify-content: flex-start; margin: 0 auto; }
+  .geek .door em { font-size: 10px; letter-spacing: 0; }
+}

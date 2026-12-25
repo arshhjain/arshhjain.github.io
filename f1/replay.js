@@ -1,6 +1,6 @@
 /* FIG 003.1-B: four whole races, one line per car, with the busiest 12 laps replayed on the circuit from real telemetry.
    Choosing a race writes --f1x (0 Monaco, 1 Hungaroring, 2 Spa, 3 Las Vegas) and the lines morph from one to the next. */
-fetch("../world.json?v=2612251430").then((r) => r.json()).then(({ models: MODELS }) => {
+fetch("../world.json?v=2612251530").then((r) => r.json()).then(({ models: MODELS }) => {
   const sec = document.getElementById("f1");
   if (!sec) return;
   const NS = "http://www.w3.org/2000/svg";
@@ -528,7 +528,7 @@ fetch("../world.json?v=2612251430").then((r) => r.json()).then(({ models: MODELS
     kick();
   };
   if (window.F1_LAPS) ready(window.F1_LAPS);
-  else fetch("../laps.json?v=2612251430").then((r) => r.json()).then(ready).catch(() => sec.classList.add("f1-nodata"));
+  else fetch("../laps.json?v=2612251530").then((r) => r.json()).then(ready).catch(() => sec.classList.add("f1-nodata"));
 
   new IntersectionObserver((es) => { visible = es.at(-1).isIntersecting; if (visible) { kick(); runCars(); } }).observe(sec);
   new MutationObserver(kick).observe(sec, { attributes: true, attributeFilter: ["style"] });

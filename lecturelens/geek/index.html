@@ -26,10 +26,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../../css/style.css?v=2612251430">
-<link rel="stylesheet" href="../../css/pages.css?v=2612251430">
-<link rel="stylesheet" href="../geek.css?v=2612251430">
-<link rel="stylesheet" href="../../css/deep.css?v=2612251430">
+<link rel="stylesheet" href="../../css/style.css?v=2612251530">
+<link rel="stylesheet" href="../../css/pages.css?v=2612251530">
+<link rel="stylesheet" href="../geek.css?v=2612251530">
+<link rel="stylesheet" href="../../css/deep.css?v=2612251530">
 </head>
 <body class="geek">
 <a class="skip" href="#s0">Skip to the first sheet</a>
@@ -37,6 +37,7 @@
 <header class="topbar">
   <a class="mark" href="../">← Back to the project<span>/DWG 001 DETAIL SET</span></a>
   <nav>
+    <a class="to-list" href="#sheets">All sheets</a>
     <a href="#s1">Map</a>
     <a href="#s2">Recall</a>
     <a href="#s5">Community</a>
@@ -48,7 +49,7 @@
 <main>
 
 <!-- ============ COVER ============ -->
-<section class="cover">
+<section class="cover" id="sheets">
 
     <div class="cover-copy">
       <h1 class="cover-h">LectureLens, taken apart</h1>
@@ -107,8 +108,8 @@
   </header>
   <div class="sheet-body single">
     <figure class="fig fig-map">
-      <figcaption class="fig-cap">FIG 001.1-A — SAME LECTURE, TWO STUDENTS · <span class="map-phase" id="mapPhase">STUDENT 1 · FIRST UPLOAD</span><span class="try">CLICK ANY BOX → ITS SHEET</span></figcaption>
-      <svg class="map" viewBox="0 0 1000 420" role="img" aria-label="System diagram. Student 1's upload misses the cache, goes through Gemini, and the result is both stored in cache.db and rendered. Student 2's upload of the same lecture hits the cache and skips Gemini.">
+      <figcaption class="fig-cap">FIG 001.1-A — SAME LECTURE, TWO STUDENTS<span class="map-phase" id="mapPhase">STUDENT 1 · FIRST UPLOAD</span><span class="try">CLICK ANY BOX → ITS SHEET</span></figcaption>
+      <div class="pan"><svg class="map" viewBox="0 0 1000 420" role="img" aria-label="System diagram. Student 1's upload misses the cache, goes through Gemini, and the result is both stored in cache.db and rendered. Student 2's upload of the same lecture hits the cache and skips Gemini.">
         <g class="bg-zone">
           <rect x="300" y="262" width="690" height="148"/>
           <text x="312" y="400">BACKGROUND · AFTER EACH UPLOAD, THEN EVERY 30 MIN – 12 H</text>
@@ -142,7 +143,7 @@
 
         <circle class="packet side" r="5" cx="-20" cy="-20"/>
         <circle class="packet" r="7" cx="80" cy="90"/>
-      </svg>
+      </svg></div>
       <ol class="route-log" aria-live="polite"></ol>
     </figure>
   </div>
@@ -267,7 +268,7 @@
       <p>Top 20 by score make the Community tab. That same ranking picks which unresolved topics the background loop retries.</p>
     </div>
     <figure class="fig">
-      <figcaption class="fig-cap">FIG 001.5-A — TWO TOPICS, LAST 30 DAYS · <button class="chip" id="decayReset">RESET</button><span class="try">CLICK IN A LANE · ADD OR REMOVE HITS</span></figcaption>
+      <figcaption class="fig-cap">FIG 001.5-A — TWO TOPICS, LAST 30 DAYS<button class="chip" id="decayReset">RESET</button><span class="try">CLICK IN A LANE · ADD OR REMOVE HITS</span></figcaption>
       <svg class="decay" id="decay" viewBox="0 0 480 300" role="img" aria-label="Interactive decay chart with two lanes of hits"></svg>
       <div class="scores" id="decayScores"></div>
     </figure>
@@ -290,7 +291,7 @@
     </div>
     <div class="fig-stack">
       <figure class="fig">
-        <figcaption class="fig-cap">FIG 001.6-A — QUERY BUILDER · <span class="ex">example rule: Machine Learning → StatQuest</span><span class="try">TYPE · DRAG</span></figcaption>
+        <figcaption class="fig-cap">FIG 001.6-A — QUERY BUILDER<span class="ex">example rule: Machine Learning → StatQuest</span><span class="try">TYPE · DRAG</span></figcaption>
         <div class="qb">
           <label><span>topic</span><input id="qbTopic" type="text" value="Gradient Descent" spellcheck="false"></label>
           <label><span>best rule cos</span><input id="qbSim" type="range" min="0" max="1" step="0.01" value="0.62"><output id="qbSimOut">0.62</output></label>
@@ -349,7 +350,7 @@
       <p>The upload view walks the same stages as the server (upload, extract, peer cache, analysis, resources) with an elapsed timer, so a 10-second Gemini call doesn't feel like a hang.</p>
     </div>
     <figure class="fig">
-      <figcaption class="fig-cap">FIG 001.8-A — SAME PROPAGATION LOGIC · <span class="ex">example tree</span><span class="try">TICK ANY TOPIC</span></figcaption>
+      <figcaption class="fig-cap">FIG 001.8-A — SAME PROPAGATION LOGIC<span class="ex">example tree</span><span class="try">TICK ANY TOPIC</span></figcaption>
       <div class="m-head"><span id="mCount">0 of 0 mastered</span><div class="m-bar"><i id="mFill"></i></div></div>
       <ul class="m-tree" id="mTree"></ul>
     </figure>
@@ -414,8 +415,8 @@
   <a class="link" href="https://github.com/arshhjain/LectureLens" target="_blank" rel="noopener">Source on GitHub ↗</a>
 </footer>
 
-<script src="../geek.js?v=2612251430"></script>
-<script src="../../js/detail.js?v=2612251430" defer></script>
-<script src="../../js/cursor.js?v=2612251430" defer></script>
+<script src="../geek.js?v=2612251530"></script>
+<script src="../../js/detail.js?v=2612251530" defer></script>
+<script src="../../js/cursor.js?v=2612251530" defer></script>
 </body>
 </html>
