@@ -51,19 +51,40 @@
     const label = document.createElement("span"), track = document.createElement("div"), head = document.createElement("i");
     label.className = "cb-name"; track.className = "cb-track"; head.className = "cb-head"; label.setAttribute("aria-hidden", "true");
     const btns = names.map((name, i) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", `${i + 1} of ${names.length}: ${name}`); b.title = name; b.addEventListener("click", () => go(i)); track.append(b); return b; });
-    track.append(head); el.append(label, track);
+    track.append(head); el.append(label, track); scrub(track);
     /* one pinned section: the bar rides on its sheet. More than one: it stays on the screen while any of them is up */
     const alone = barred.length === 1 && barred[0].stick;
     if (alone) alone.append(el); else { el.classList.add("cb-fixed"); if (barred[0].el.classList.contains("dark")) el.classList.add("on-dark"); document.body.append(el); }
-    bar = { el, label, track, head, btns, names, step: 0, at: -1, x: "", up: null, alone };
+    bar = { el, label, track, head, btns, names, step: 0, at: -1, x: "", up: null, alone, held: null };
   }
   function go(i) {
     const c = barred.findLast((b) => b.first <= i), y = Math.round(c.top + c.stops[i - c.first] * c.span), far = Math.abs(i - Math.max(0, bar.at));
     if (window.__scrollToY && !calm.matches) window.__scrollToY(y, { dur: clamp(800 + far * 220, 900, 2000), inOut: true });
     else scrollTo({ top: y, behavior: "instant" });
   }
+  /* the dot can be dragged along the ruler, and the page scrubs under it */
+  function yAt(g) {
+    const c = barred.findLast((b) => b.first <= g) || barred[0], last = c.stops.length - 1, k = clamp(g - c.first, 0, last), i = Math.min(last, Math.floor(k)), f = k - i;
+    let lo = 0, hi = 1; if (f > 0) for (let n = 0; n < 24; n++) { const m = (lo + hi) / 2; if (soft(m) < f) lo = m; else hi = m; }
+    return c.top + (c.stops[i] + (f > 0 ? lo * (c.stops[i + 1] - c.stops[i]) : 0)) * c.span;
+  }
+  function scrub(track) {
+    let grab = null, slid = false; const free = () => { if (bar) bar.held = null; };
+    track.addEventListener("pointerdown", (e) => { if (e.button) return; grab = { x: e.clientX, id: e.pointerId }; slid = false; });
+    track.addEventListener("pointermove", (e) => {
+      if (!grab || e.pointerId !== grab.id) return;
+      if (!slid) { if (Math.abs(e.clientX - grab.x) < 4) return; slid = true; track.setPointerCapture(e.pointerId); track.classList.add("held"); }
+      const r = track.getBoundingClientRect();
+      if (window.__stopScroll) window.__stopScroll();
+      bar.held = clamp((e.clientX - r.left) / r.width * bar.names.length - 0.5, 0, bar.names.length - 1);
+      scrollTo({ top: yAt(bar.held), behavior: "instant" }); drawBar();
+    });
+    for (const n of ["pointerup", "pointercancel"]) track.addEventListener(n, () => { grab = null; free(); track.classList.remove("held"); });
+    /* letting go is not a click on the chapter underneath */
+    track.addEventListener("click", (e) => { if (slid) { slid = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  }
   function drawBar() {
-    const c = barred.findLast((b) => scrollY >= b.top - vh * 0.5) || barred[0], g = c.first + c.q, at = Math.round(g), x = `translateX(${((g + 0.5) * bar.step).toFixed(1)}px)`;
+    const c = barred.findLast((b) => scrollY >= b.top - vh * 0.5) || barred[0], g = bar.held ?? c.first + c.q, at = Math.round(g), x = `translateX(${((g + 0.5) * bar.step).toFixed(1)}px)`;
     if (x !== bar.x) { bar.x = x; bar.head.style.transform = x; }
     if (at !== bar.at) {
       if (bar.at >= 0) bar.btns[bar.at].removeAttribute("aria-current");

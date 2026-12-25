@@ -47,8 +47,8 @@
 .cx-chips button:focus-visible, .cx-row button:focus-visible, .cx-play input:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
 
 /* a handle on the blade, and the handwriting that points at what can be moved */
-.cx-grip { position: absolute; left: -26px; top: -18px; width: 52px; height: 36px; display: none; place-items: center; padding: 0; color: #17160f; background: #ff4a1c; border: 1.5px solid #17160f; border-radius: 0; cursor: grab; touch-action: none; }
-.cx-grip.on { display: grid; } .cx-grip.up svg { transform: rotate(90deg); } .cx-grip:active { cursor: grabbing; }
+.cx-grip { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; display: none; place-items: center; padding: 0; color: #17160f; background: #ff4a1c; border: 1.5px solid #17160f; border-radius: 0; cursor: grab; touch-action: none; }
+.cx-grip.on { display: grid; } .cx-grip svg { transform: rotate(var(--way, 0deg)); } .cx-grip:active { cursor: grabbing; }
 @media (hover: hover) { .cx-grip:hover { background: #ff6a43; } }
 .cx-note { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; color: var(--accent-ink); }
 .cx-note span { position: absolute; left: 42px; top: 24px; white-space: nowrap; font: 700 27px/1 "Caveat", cursive; transform: rotate(-3deg); }
@@ -58,6 +58,7 @@
 /* free play */
 @media (pointer: coarse) { .cx-play input::-webkit-slider-thumb { width: 22px; height: 36px; } .cx-play input[type="range"] { height: 38px; } }
 .cx-play > :not(h4) { max-width: 380px; }
+.cx-play label { width: fit-content; }
 .cx-play label, .cx-cap .cx-from { display: block; margin: 16px 0 6px; font: 600 14px var(--mono); }
 .cx-play input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 30px; margin: 0 0 10px; background: linear-gradient(var(--ink), var(--ink)) center / 100% 2px no-repeat; cursor: ew-resize; }
 .cx-play input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 30px; background: #ff4a1c; border: 1.5px solid var(--ink); }

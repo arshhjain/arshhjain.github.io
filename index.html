@@ -27,8 +27,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=2612251530">
-<link rel="stylesheet" href="css/pages.css?v=2612251530">
+<link rel="stylesheet" href="css/style.css?v=2612260040">
+<link rel="stylesheet" href="css/pages.css?v=2612260040">
 <link rel="expect" href="#ready" blocking="render">
 </head>
 <body>
@@ -42,7 +42,7 @@
     <a href="#record" data-for="record">Record</a>
     <a href="#contact" data-for="contact">Contact</a>
   </nav>
-  <a class="cv-btn" href="assets/Arsh_Jain_CV.pdf?v=2612251530" download="Arsh_Jain_CV.pdf">CV ↓</a>
+  <a class="cv-btn" href="assets/Arsh_Jain_CV.pdf?v=2612260040" download="Arsh_Jain_CV.pdf">CV ↓</a>
   <a class="mail-btn" href="mailto:arshj2006@gmail.com">Email</a>
   <button class="sound" id="soundBtn" aria-pressed="false" aria-label="Sound" hidden>
     <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -63,7 +63,7 @@
         <p class="lede">I like to think in systems, not in numbers.</p>
         <p class="sub">CS undergrad (AI/ML) at UPES Dehradun. Firmware, real-time audio, telemetry pipelines and CAD.</p>
         <div class="hero-cta">
-          <a class="cv-btn" href="assets/Arsh_Jain_CV.pdf?v=2612251530" download="Arsh_Jain_CV.pdf">Download CV ↓</a>
+          <a class="cv-btn" href="assets/Arsh_Jain_CV.pdf?v=2612260040" download="Arsh_Jain_CV.pdf">Download CV ↓</a>
           <a class="mail-btn" href="mailto:arshj2006@gmail.com">Email me</a>
         </div>
       </div>
@@ -73,7 +73,7 @@
         <p class="lede">Four layers. Almost everything I build cuts through at least two of them.</p>
       </div>
 
-      <div class="stack-wrap" id="explodeBtn" role="button" tabindex="0" aria-pressed="false" aria-label="Take the stack apart to see what goes into my systems">
+      <div class="stack-wrap" id="explodeBtn" data-box=".plate" role="button" tabindex="0" aria-pressed="false" aria-label="Take the stack apart to see what goes into my systems">
         <p class="annot" aria-hidden="true"><span>scroll, or click it,<br>to take it apart</span>
           <svg viewBox="0 0 60 96" width="60" height="96" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M42 6 C 14 14, 8 46, 26 86"/><path d="M14 74 L 26 88 L 34 70"/></svg>
         </p>
@@ -114,23 +114,23 @@
       <h2 class="sr-only">Projects</h2>
       <ol class="ix-list" id="ixList">
         <li class="ix-row" data-id="lecturelens" data-tags="FastAPI · SQLite · Gemini">
-          <a href="lecturelens/"><span class="ix-no">001</span><i class="ix-lead" aria-hidden="true"></i><span class="ix-name">LectureLens</span></a>
+          <a href="lecturelens/" draggable="false" data-box=".ix-no, .ix-name"><i class="ix-hit" aria-hidden="true"></i><span class="ix-no">001</span><i class="ix-lead" aria-hidden="true"></i><span class="ix-name">LectureLens</span></a>
           <div class="ix-more"><p>A whole class uploads the same lecture deck. The first upload pays for the AI call. Everyone after gets the same answer for free.</p><a class="ix-open" href="lecturelens/" tabindex="-1" aria-hidden="true">Open sheet 001 →</a></div>
         </li>
         <li class="ix-row" data-id="turbine" data-tags="PyTorch · ResNet50 · CBAM">
-          <a href="turbine/"><span class="ix-no">002</span><i class="ix-lead" aria-hidden="true"></i><span class="ix-name">Turbine Blade Triage</span></a>
+          <a href="turbine/" draggable="false" data-box=".ix-no, .ix-name"><i class="ix-hit" aria-hidden="true"></i><span class="ix-no">002</span><i class="ix-lead" aria-hidden="true"></i><span class="ix-name">Turbine Blade Triage</span></a>
           <div class="ix-more"><p>A drone photo goes in. Out comes what the damage is, how bad it is, and which repair crew should climb first.</p><a class="ix-open" href="turbine/" tabindex="-1" aria-hidden="true">Open sheet 002 →</a></div>
         </li>
         <li class="ix-row" data-id="f1" data-tags="FastF1 · pandas · scikit-learn">
-          <a href="f1/"><span class="ix-no">003</span><i class="ix-lead" aria-hidden="true"></i><span class="ix-name">F1 Augury</span></a>
+          <a href="f1/" draggable="false" data-box=".ix-no, .ix-name"><i class="ix-hit" aria-hidden="true"></i><span class="ix-no">003</span><i class="ix-lead" aria-hidden="true"></i><span class="ix-name">F1 Augury</span></a>
           <div class="ix-more"><p>I counted the real on-track passes in 131 races to find out how much a circuit decides who can overtake.</p><a class="ix-open" href="f1/" tabindex="-1" aria-hidden="true">Open sheet 003 →</a></div>
         </li>
         <li class="ix-row" data-id="rave" data-tags="Python · FFT · UDP · WLED">
-          <a href="rave/"><span class="ix-no">004</span><i class="ix-lead" aria-hidden="true"></i><span class="ix-name">Rave Mode</span></a>
+          <a href="rave/" draggable="false" data-box=".ix-no, .ix-name"><i class="ix-hit" aria-hidden="true"></i><span class="ix-no">004</span><i class="ix-lead" aria-hidden="true"></i><span class="ix-name">Rave Mode</span></a>
           <div class="ix-more"><p>The album cover sets the colours, the music moves them, and the room ends up inside the song.</p><a class="ix-open" href="rave/" tabindex="-1" aria-hidden="true">Open sheet 004 →</a></div>
         </li>
         <li class="ix-row" data-id="cad" data-tags="Fusion 360 · Shapr3D">
-          <a href="cad/"><span class="ix-no">005</span><i class="ix-lead" aria-hidden="true"></i><span class="ix-name">CAD models</span></a>
+          <a href="cad/" draggable="false" data-box=".ix-no, .ix-name"><i class="ix-hit" aria-hidden="true"></i><span class="ix-no">005</span><i class="ix-lead" aria-hidden="true"></i><span class="ix-name">CAD models</span></a>
           <div class="ix-more"><p>A speaker rebuilt part by part, and my own two-floor box around a Jetson, because good products deserve good designs.</p><a class="ix-open" href="cad/" tabindex="-1" aria-hidden="true">Open sheet 005 →</a></div>
         </li>
       </ol>
@@ -207,7 +207,7 @@
     <a href="tel:+918302600727"><small>PHONE</small>+91 83026 00727</a>
     <a href="https://linkedin.com/in/arshhjain" target="_blank" rel="noopener"><small>LINKEDIN</small>in/arshhjain ↗</a>
     <a href="https://github.com/arshhjain" target="_blank" rel="noopener"><small>GITHUB</small>arshhjain ↗</a>
-    <a href="assets/Arsh_Jain_CV.pdf?v=2612251530" download="Arsh_Jain_CV.pdf"><small>RÉSUMÉ</small>Download PDF ↓</a>
+    <a href="assets/Arsh_Jain_CV.pdf?v=2612260040" download="Arsh_Jain_CV.pdf"><small>RÉSUMÉ</small>Download PDF ↓</a>
   </div>
   <div class="titleblock end">
     <div><small>DRAWN</small>A. JAIN</div>
@@ -216,12 +216,13 @@
     <div><small>REV</small>2026.11</div>
   </div>
 </footer>
-<script src="js/gfx.js?v=2612251530"></script>
-<script src="js/chapters.js?v=2612251530"></script>
-<script src="js/main.js?v=2612251530"></script>
-<script src="js/index.js?v=2612251530"></script>
-<script src="js/pages.js?v=2612251530"></script>
-<script src="js/cursor.js?v=2612251530" defer></script>
+<script src="js/gfx.js?v=2612260040"></script>
+<script src="js/chapters.js?v=2612260040"></script>
+<script src="js/main.js?v=2612260040"></script>
+<script src="js/index.js?v=2612260040"></script>
+<script src="js/pages.js?v=2612260040"></script>
+<script src="js/input.js?v=2612260040"></script>
+<script src="js/cursor.js?v=2612260040" defer></script>
 <i id="ready" hidden></i>
 </body>
 </html>

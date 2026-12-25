@@ -706,6 +706,8 @@ main, .contact { position: relative; z-index: 1; }
 /* hero: a handwritten note pointing at the stack; tap the stack (or anywhere in the hero) to explode */
 #hero .sticky { cursor: pointer; }
 .stack-wrap { cursor: pointer; outline: none; }
+/* with a mouse only the plates themselves answer (and the note, while it shows), not the empty square around them */
+@media (hover: hover) and (pointer: fine) { .stack-wrap { pointer-events: none; } .stack-wrap .plate, html.arrival .stack-wrap .annot { pointer-events: auto; } }
 .stack-wrap:focus-visible .plate.p3 { outline: 2px solid var(--accent); outline-offset: 6px; }
 .annot {
   position: absolute; left: 34%; bottom: 96%; margin: 0; z-index: 3; pointer-events: none;
@@ -1384,14 +1386,16 @@ body.sound-on .rave-sound { opacity: 0; pointer-events: none; }
   background: var(--paper); border: 1.5px solid var(--ink); color: var(--ink); font: 500 12px/1.3 var(--mono); text-align: center;
 }
 .cb-name { display: block; white-space: nowrap; pointer-events: none; }
-.cb-track { position: relative; display: flex; }
+.cb-track { position: relative; display: flex; touch-action: none; cursor: ew-resize; }
 .cb-track::before { content: ""; position: absolute; left: calc(var(--tick) / 2); right: calc(var(--tick) / 2); bottom: 8px; border-top: 1.5px solid currentColor; }
 .cb-track button { position: relative; width: var(--tick); height: 24px; padding: 0; background: none; border: 0; color: inherit; cursor: pointer; }
 .cb-track button::before { content: ""; position: absolute; left: 50%; bottom: 8px; width: 1.5px; height: 7px; margin-left: -.75px; background: currentColor; transform-origin: bottom; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
 .cb-track button[aria-current]::before { transform: scaleY(1.7); }
 @media (hover: hover) { .cb-track button:hover::before { transform: scaleY(1.7); } }
 .cb-track button:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -1px; }
-.cb-head { position: absolute; left: -5px; bottom: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); pointer-events: none; will-change: transform; }
+.cb-head { position: absolute; left: -5px; bottom: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); pointer-events: none; will-change: transform; transition: box-shadow .2s cubic-bezier(.3, 1.6, .5, 1); }
+@media (hover: hover) { .cb-track:hover .cb-head { box-shadow: 0 0 0 2.5px var(--accent); } }
+.cb-track.held .cb-head { box-shadow: 0 0 0 2.5px var(--accent); }
 .dark .chapbar, .chapbar.on-dark { background: rgba(10, 10, 14, .82); border-color: rgba(255, 255, 255, .4); color: #f2efe6; }
 .chapbar.cb-fixed { position: fixed; z-index: 12; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
 .chapbar.cb-fixed.up { opacity: 1; visibility: visible; }
@@ -1470,6 +1474,7 @@ body.sound-on .rave-sound { opacity: 0; pointer-events: none; }
 #rave.car-lite #raveFlow, #rave.car-lite #raveEdge { mix-blend-mode: normal; }
 
 /* ---------- drafting cursor (js/cursor.js; desktop with a fine pointer only) ---------- */
+html.dragging, html.dragging * { user-select: none !important; -webkit-user-select: none !important; }
 html.cc-on, html.cc-on * { cursor: none !important; }
 .cc, .cc-box { position: fixed; pointer-events: none; z-index: 2000; }
 .cc { left: 0; top: 0; width: 0; height: 0; color: var(--ink); opacity: 0; transition: opacity .15s; }
@@ -1482,19 +1487,18 @@ html.cc-on, html.cc-on * { cursor: none !important; }
 .cc-cross { width: 28px; height: 28px; left: -14px; top: -14px; }
 .cc-dot { width: 8px; height: 8px; left: -4px; top: -4px; }
 .cc-rot { width: 28px; height: 28px; left: -14px; top: -14px; rotate: -90deg; }
+.cc-grab { width: 28px; height: 28px; left: -14px; top: -14px; rotate: 45deg; }
 .cc-scrub { width: 32px; height: 28px; left: -16px; top: -14px; }
 .cc[data-mode="cross"] .cc-cross, .cc:not([data-mode]) .cc-cross,
-.cc[data-mode="box"] .cc-dot, .cc[data-mode="rot"] .cc-rot, .cc[data-mode="scrub"] .cc-scrub, .cc[data-mode="scrubv"] .cc-scrub { opacity: 1; scale: 1; rotate: 0deg; translate: 0 0; }
+.cc[data-mode="box"] .cc-dot, .cc[data-mode="rot"] .cc-rot, .cc[data-mode="scrub"] .cc-scrub, .cc[data-mode="scrubv"] .cc-scrub, .cc[data-mode="grab"] .cc-grab, .cc[data-mode="point"] .cc-dot { opacity: 1; scale: 1; rotate: 0deg; translate: 0 0; }
 .cc[data-mode="scrubv"] .cc-scrub { rotate: 90deg; }
 /* the crosshair's arms pull in to the dot as the brackets open out, so the two read as one morph */
 .cc[data-mode="box"] .cc-cross { opacity: 0; scale: .2; }
-.cc.down .cc-cross { scale: .72; }
+.cc.down .cc-cross, .cc.down[data-mode="grab"] .cc-grab, .cc.down .cc-scrub { scale: .72; }
 
 /* selection box: four CAD-style corner brackets. In crosshair mode it sits collapsed on the pointer, invisible;
    when a control is hovered it springs open to the control's bounds, and closes back onto the pointer on the way out */
-.cc-box { left: 0; top: 0; width: 16px; height: 16px; opacity: 0; color: var(--ink);
-  transition: opacity .14s, transform .3s cubic-bezier(.34, 1.4, .64, 1), width .3s cubic-bezier(.34, 1.4, .64, 1), height .3s cubic-bezier(.34, 1.4, .64, 1); }
-.cc-box.follow { transition: opacity .14s; }
+.cc-box { left: 0; top: 0; width: 16px; height: 16px; opacity: 0; color: var(--ink); transition: opacity .14s; }   /* js/cursor.js moves it frame by frame */
 .cc-box.show { opacity: 1; }
 .cc-box.on-dark { color: var(--accent); }
 .cc-box i { position: absolute; width: 8px; height: 8px; border: 0 solid currentColor; }
@@ -1564,7 +1568,7 @@ html:not(.arrival) .hero-cta { pointer-events: none; }
 html { -webkit-tap-highlight-color: transparent; }
 .mark, .link { position: relative; }
 .mark::after, .link::after { content: ""; position: absolute; inset: -12px -6px; }   /* a finger-sized target around small text links */
-button:not(:disabled):not(.td-card):not(.f1w-knob):active, .cv-btn:active, .mail-btn:active, .link:active { scale: .96; }   /* scale, not transform, so it adds to whatever the control already does */
+button:not(:disabled):not(.td-card):not(.f1w-knob):not(.cx-grip):not(.td-tile):active, .cv-btn:active, .mail-btn:active, .link:active { scale: .96; }   /* scale, not transform, so it adds to whatever the control already does. Controls placed by a transform are left out: scale would shift them too */
 .cv-btn, .mail-btn, .menu-btn, .chip { transition: scale .18s cubic-bezier(.3, 1.6, .5, 1), box-shadow .16s, background .16s, color .16s; }
 .geek-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--accent); }
 .o-card:active, .contact-grid a:active, .sheet-foot > a:active { opacity: .7; }

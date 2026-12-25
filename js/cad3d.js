@@ -279,7 +279,7 @@ function read(to) {
     if (!i) put(lead, "opacity", a.toFixed(3));
   });
   if (s === state) return;
-  state = s; section.dataset.state = String(s); nowEl.textContent = s < 3 ? "1 of 2 · CMF Speaker M" : s < N - 1 ? "2 of 2 · Jetson devkit box" : "";
+  state = s; section.dataset.state = String(s); if (s !== 3) canvas.style.cursor = s ? "" : "default"; nowEl.textContent = s < 3 ? "1 of 2 · CMF Speaker M" : s < N - 1 ? "2 of 2 · Jetson devkit box" : "";
   caps.forEach((c, i) => { c.classList.toggle("on", i === s); c.inert = i !== s; });
   canvas.style.cursor = "";
 }
@@ -307,12 +307,20 @@ blade.addEventListener("input", () => { play.touched = true; play.cut = blade.va
 apart.addEventListener("input", () => { play.touched = true; play.ex = apart.value / 100; });
 /* the blade carries a handle, so it can be pulled through the model where it stands */
 let pull = null;
-grip.addEventListener("pointerdown", (e) => { if (e.button) return; e.preventDefault(); play.touched = true; pull = { x: e.clientX, y: e.clientY, cut: play.cut }; grip.setPointerCapture(e.pointerId); });
+/* where the handle would stand on the screen with the blade at c, from the front of the model (0) to the back (1) */
+const standAt = (c) => {
+  const m = models[play.model], q = AXES[play.axis][1], pos = (k) => mix(m.box.max[q] + 2, m.box.min[q] - 1, k);
+  m.knife.updateMatrixWorld(true); m.knife.localToWorld(v1.set(play.axis === "front" ? -0.5 : 0.5, 0.5, 0)); v1[q] += pos(c) - pos(play.c);
+  return px(v1, W, H);
+};
+grip.addEventListener("pointerdown", (e) => { if (e.button) return; e.preventDefault(); play.touched = true; const [hx, hy] = standAt(play.c); pull = { dx: hx - e.clientX, dy: hy - e.clientY }; grip.setPointerCapture(e.pointerId); });
 grip.addEventListener("pointermove", (e) => {
   if (!pull) return;
-  const m = models[play.model], [n, q] = AXES[play.axis], [ax, ay] = px(m.box.getCenter(v1).add(v2.set(m.cfg.x, 0, 0)), W, H), [bx, by] = px(m.box.getCenter(v1).add(v2.set(m.cfg.x, 0, 0)).addScaledVector(n, 20), W, H);
-  const sx = (bx - ax) / 20, sy = (by - ay) / 20, len = Math.max(0.15, sx * sx + sy * sy), mm = ((e.clientX - pull.x) * sx + (e.clientY - pull.y) * sy) / len;
-  play.cut = clamp(pull.cut + mm / (m.size[q] + 3), 0.02, 0.98); blade.value = Math.round(play.cut * 100);
+  /* the blade goes to the place on its path that is nearest to the pointer */
+  const x = e.clientX + pull.dx, y = e.clientY + pull.dy, off = (c) => { const [a, b] = standAt(c); return Math.hypot(a - x, b - y); };
+  let best = 0.02, d = 1e9; for (let c = 0.02; c <= 0.98; c += 0.04) { const k = off(c); if (k < d) { d = k; best = c; } }
+  for (let step = 0.02; step > 0.001; step /= 2) for (const c of [best - step, best + step]) if (c >= 0.02 && c <= 0.98) { const k = off(c); if (k < d) { d = k; best = c; } }
+  play.cut = best; blade.value = Math.round(best * 100);
 });
 for (const n of ["pointerup", "pointercancel"]) grip.addEventListener(n, () => { pull = null; });
 paintPlay(); blade.value = REST * 100;
@@ -321,10 +329,12 @@ function drawHints() {
   const calm = !(pv && pv.k > 0) && models.devkit, see = calm ? 1 - smooth(0.03, 0.12, near) : 0;
   let spot = null, words = "", above = false;
   const m = models[play.model], hold = state === N - 1 && see > 0 && settled() && m && m.knife.visible;
-  grip.classList.toggle("on", !!hold); grip.classList.toggle("up", play.axis === "top"); put(grip, "opacity", hold ? see.toFixed(2) : "0");
+  grip.classList.toggle("on", !!hold); put(grip, "opacity", hold ? see.toFixed(2) : "0");
   if (hold) {
     m.knife.updateMatrixWorld(true); const corner = play.axis === "front" ? -0.5 : 0.5;
     const [x, y] = px(m.knife.localToWorld(v1.set(corner, 0.5, 0)), W, H); spot = [clamp(x, 26, W - 26), clamp(y, 84, H - 80)];
+    const [ax, ay] = standAt(0.3), [bx, by] = standAt(0.7);   /* its arrows point the way the blade really moves */
+    grip.style.setProperty("--way", `${(Math.atan((by - ay) / (Math.abs(bx - ax) < 0.01 ? 0.01 : bx - ax)) * 180 / Math.PI).toFixed(1)}deg`);
     put(grip, "transform", `translate(${spot[0].toFixed(1)}px, ${spot[1].toFixed(1)}px)`);
     if (!play.touched) { words = "pull the blade"; above = spot[1] > 180; if (!above) spot[1] += 24; }
   }
@@ -340,7 +350,7 @@ function freePlay(dt) {
   const m = easeIO(play.m) * smooth(0.36, 0.84, f);
   if (m > 0) { benchFrom = { ...now }; blend(now, benchFrom, SPK, m, BENCH); }
   const w = play.model === "speaker" ? smooth(0.84, 0.97, f) : smooth(0.45, 0.96, f), on = settled() ? w : 0, quick = reduce ? 1 : 1 - Math.exp(-dt * 16);
-  play.c += (play.cut * on - play.c) * quick; play.e += (play.ex * on - play.e) * quick;
+  play.c += (play.cut * on - play.c) * (pull ? 1 : quick); play.e += (play.ex * on - play.e) * quick;
   if (Math.abs(play.cut * on - play.c) < 0.0005) play.c = play.cut * on;
   if (Math.abs(play.ex * on - play.e) < 0.0005) play.e = play.ex * on;
 }

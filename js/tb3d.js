@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createDesk, css as put, fade } from "./triage.js?v=2612251530";
+import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
 
 /* DWG 002: Turbine blade triage. The world outside the window; the desk itself is js/triage.js.
    Opening: an operator slumped outside the site cabin while a drone works the farm. Every photo it takes flies to his

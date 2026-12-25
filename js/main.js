@@ -76,6 +76,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   const stopScrollAnim = () => cancelAnimationFrame(scrollAnim);
 
   window.__scrollToY = scrollToY;
+  window.__stopScroll = stopScrollAnim;
   window.addEventListener("wheel", stopScrollAnim, { passive: true });
   window.addEventListener("touchstart", stopScrollAnim, { passive: true });
   function toggleHero(force) {
@@ -745,7 +746,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     /* the engine hears the raw signal; the visitor hears it through distance */
     src.connect(lpf).connect(gainNode).connect(ctx.destination);
     try {
-      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2612251530");
+      await ctx.audioWorklet.addModule("js/rave-worklet.js?v=2612260040");
       worklet = new AudioWorkletNode(ctx, "rave-engine", {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
         processorOptions: { cfg: { ...CFG, palette: engine.target } }

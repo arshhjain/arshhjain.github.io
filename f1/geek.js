@@ -122,7 +122,7 @@
 
   /* ---------- 003.4 slope chart ---------- */
   const sl = document.getElementById("sl");
-  fetch("../ranks.json?v=2612251530").then((r) => r.json()).then((rows) => {
+  fetch("../ranks.json?v=2612260040").then((r) => r.json()).then((rows) => {
     const W = 520, H = 560, T = 30, B = 10, xa = 150, xb = 370;
     const y = (k) => T + ((k - 1) / 27) * (H - T - B);
     el("text", { class: "ax", x: xa, y: 14, "text-anchor": "end" }, sl).textContent = "ACTUAL";

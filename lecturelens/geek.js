@@ -15,7 +15,7 @@
   };
   const dragOn = (svg, onValue) => {
     let on = false;
-    svg.addEventListener("pointerdown", (ev) => { on = true; svg.setPointerCapture(ev.pointerId); svg.classList.add("dragging"); onValue(svgPt(svg, ev)); });
+    svg.addEventListener("pointerdown", (ev) => { if (ev.button) return; on = true; svg.setPointerCapture(ev.pointerId); svg.classList.add("dragging"); onValue(svgPt(svg, ev)); });
     svg.addEventListener("pointermove", (ev) => { if (on) onValue(svgPt(svg, ev)); });
     const stop = () => { on = false; svg.classList.remove("dragging"); };
     svg.addEventListener("pointerup", stop);

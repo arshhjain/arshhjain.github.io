@@ -12,7 +12,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
   const rows = [...sec.querySelectorAll(".ix-row")].map((el) => ({
-    el, id: el.dataset.id, link: el.querySelector("a"), no: el.querySelector(".ix-no"), lead: el.querySelector(".ix-lead"),
+    el, id: el.dataset.id, link: el.querySelector("a"), no: el.querySelector(".ix-no"), lead: el.querySelector(".ix-lead"), hit: el.querySelector(".ix-hit"),
     name: el.querySelector(".ix-name"), more: el.querySelector(".ix-more"), open: el.querySelector(".ix-open")
   }));
   const gfx = window.__gfx || {};
@@ -33,7 +33,7 @@
 
   function measure() {
     W = stage.clientWidth; H = stage.clientHeight; phone = W < 820 || window.innerHeight > W * 1.15;
-    if (shown < 0) rows.forEach((r) => { r.text = r.more.offsetWidth; });
+    if (shown < 0) rows.forEach((r) => { r.text = r.more.offsetWidth; r.wide = r.name.offsetWidth; r.tall = r.name.offsetHeight; r.from = r.name.offsetLeft; });
   }
 
   /* where each row sits. d is its distance from the middle of the list, in rows */
@@ -53,6 +53,9 @@
       r.lead.style.transform = `scaleX(${(inset / 130).toFixed(4)})`;
       r.no.style.opacity = r.lead.style.opacity = (1 - smooth(0, 0.5, push)).toFixed(3);
       r.name.style.transform = `translate3d(${(inset + 12).toFixed(1)}px, 0, 0) scale(${sc.toFixed(4)})`;
+      /* the clickable plate: as wide as number and name are drawn, as tall as the spacing allows without touching a neighbour */
+      const high = Math.min(48, gap) + (Math.max(48, r.tall * 1.12) - Math.min(48, gap)) * on;
+      set(r.hit, "transform", `scale(${((r.from + inset + 12 + r.wide * sc + 16) / 100).toFixed(4)}, ${(high / 100).toFixed(4)})`);
       const m = smooth(0.35, 0.95, on) * (1 - smooth(0, 0.5, push));
       r.more.style.opacity = m.toFixed(3);
       r.more.style.transform = `translate3d(${(inset + 12).toFixed(1)}px, ${(d * 70 - (x - slow) * 46).toFixed(1)}px, 0)`;
@@ -207,7 +210,7 @@
   /* everything around the open project is covered, so the keyboard must not be able to reach it either */
   const around = [];
   for (let n = wrap; n && n !== document.body; n = n.parentElement) for (const s of n.parentElement.children) if (s !== n && !/^(SCRIPT|STYLE|LINK)$/.test(s.tagName)) around.push(s);
-  const lockHome = (on) => { root.classList.toggle("in-project", on); around.forEach((e) => { e.inert = on; }); };
+  const lockHome = (on) => { root.classList.toggle("in-project", on); around.forEach((e) => { e.inert = on; }); if (window.__cc) window.__cc.at(); };
 
   /* Every history entry that is a project remembers how far down it was read, so the back button can return to that spot
      and not to the top. js/pages.js reads it when the project has to be loaded on its own. */

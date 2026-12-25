@@ -78,7 +78,7 @@ export function createDesk({ section, stage, reduceMotion, goTo }) {
   /* ---------- the five photos ---------- */
   slotsEl.innerHTML = ORD.map((n, i) => `<li><b>${n}</b>${i === 0 ? "<span>fix this first</span>" : i === 4 ? "<span>can wait</span>" : ""}</li>`).join("");
   function makeCard(r) {
-    const c = el("div", "td-card");
+    const c = el("div", "td-card"); c.dataset.box = ".td-photo";
     c.tabIndex = 0; c.setAttribute("role", "listitem");
     c.innerHTML = `<div class="td-photo"><img src="${PHOTO(r.id)}" alt="Drone photo ${r.id} of a turbine blade" draggable="false"><canvas aria-hidden="true"></canvas><i class="td-scan" aria-hidden="true"></i></div>` +
       `<span class="td-grip" aria-hidden="true"><svg viewBox="0 0 12 18"><path d="M3 3h.01M9 3h.01M3 9h.01M9 9h.01M3 15h.01M9 15h.01"/></svg></span>` +
@@ -106,6 +106,7 @@ export function createDesk({ section, stage, reduceMotion, goTo }) {
     /* on a phone the list is vertical: the grip drags, the rest of the card still scrolls the page */
     const canDrag = beat === "sort" && (wide || e.target.closest(".td-grip"));
     const id = e.pointerId, x0 = e.clientX, y0 = e.clientY, bx = card.x, by = card.y, scale = stageScale();
+    const at = card.el.getBoundingClientRect(), gx = (x0 - at.left) / scale, gy = (y0 - at.top) / scale;
     let moved = false;
     card.el.focus({ preventScroll: true });
     if (canDrag) card.el.setPointerCapture(id);
@@ -117,8 +118,10 @@ export function createDesk({ section, stage, reduceMotion, goTo }) {
       if (!canDrag || beat !== "sort") return;   /* scrolled on while still holding a photo */
       card.drag = true; touched = true;
       card.el.classList.add("drag");
-      const x = wide ? bx + dx : bx, y = wide ? by + clamp(dy, -40, 40) : by + dy;
-      card.el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${wide ? clamp(dx * 0.02, -4, 4) : 0}deg) scale(1.04)`;
+      const x = wide ? bx + dx : bx, y = by + dy;   /* the photo stays under the pointer; letting go puts it in its row */
+      /* it grows and tilts around the point it is held by, so that point stays under the pointer */
+      const tilt = wide ? clamp(dx * 0.02, -4, 4) : 0, c = 1.04 * Math.cos(tilt * Math.PI / 180), n = 1.04 * Math.sin(tilt * Math.PI / 180);
+      card.el.style.transform = `translate3d(${x + gx - c * gx + n * gy}px, ${y + gy - n * gx - c * gy}px, 0) rotate(${tilt}deg) scale(1.04)`;
       let best = 0, bd = 1e9;
       slots.forEach((s, i) => { const d = wide ? Math.abs(s.x - x) : Math.abs(s.y - y); if (d < bd) { bd = d; best = i; } });
       const i = order.indexOf(card);
