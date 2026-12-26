@@ -3,7 +3,8 @@
 #rvFx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9; pointer-events: none; }
 #ravePage .rave-sound { bottom: 72px; }
 #ravePage #rave .rave-sound { opacity: var(--snd, 1); scale: min(1, calc(var(--snd, 1) * 1000)); }
-body.sound-on #ravePage #rave .rave-sound { opacity: 0; }
+/* playing: the same button waits in the corner, out of the picture, to turn the sound off */
+body.sound-on #ravePage #rave .rave-sound { opacity: var(--snd, 1); pointer-events: auto; left: auto; right: var(--pad); bottom: 20px; transform: none; padding: 9px 14px; font-size: 12px; }
 #rave::after { content: none; }
 #rave.has-car .rave-inner > .sheet-head { max-width: 460px; }
 #rave.has-car .rave-inner > .sheet-head .sheet-lead { font-size: clamp(16px, 1.35vw, 20px); line-height: 1.4; }
@@ -179,3 +180,5 @@ html.pv #rvFx { opacity: 0 !important; visibility: hidden; }
 #raveFlow, #raveEdge { mix-blend-mode: normal; }
 /* a phone on its side: the chapter bar shares the bottom row with the play button */
 @media (max-height: 520px) and (orientation: landscape) { .chapbar.cb-fixed { --tick: 26px; } #rvClock { display: none; } .rv-beat .sticky { padding-bottom: 24px; } }
+@media (max-width: 1000px) { body.sound-on #ravePage #rave .rave-sound { bottom: 74px; min-height: 44px; } }
+@media (max-height: 520px) and (orientation: landscape) { body.sound-on #ravePage #rave .rave-sound { left: var(--pad); right: auto; bottom: 14px; } }

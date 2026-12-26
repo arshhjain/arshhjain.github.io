@@ -13,11 +13,11 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
 
   /* Shuffled in the Rave Mode section. cover is optional: its palette drives the LEDs. */
   const PLAYLIST = [
-    { src: "assets/audio/seven-nation-army.mp3", title: "Seven Nation Army", artist: "The White Stripes", cover: "assets/audio/seven-nation-army.jpg", drop: 6.0, hue: 10, sat: 0.4 },
-    { src: "assets/audio/father-stretch-my-hands.mp3", title: "Father Stretch My Hands Pt. 1", artist: "Kanye West", cover: "assets/audio/father-stretch-my-hands.jpg", drop: 6.0, hue: 19, sat: 0.49 },
-    { src: "assets/audio/flower-in-a-hurricane.mp3", title: "Flower In A Hurricane", artist: "Justice ft. Tame Impala, SZA, King Gizzard & the Lizard Wizard", cover: "assets/audio/flower-in-a-hurricane.jpg", drop: 6.0, hue: 339, sat: 0.27 },
-    { src: "assets/audio/stolen-dance.mp3", title: "Stolen Dance", artist: "Milky Chance", cover: "assets/audio/stolen-dance.jpg", drop: 6.0, hue: 149, sat: 0.47 },
-    { src: "assets/audio/willow.mp3", title: "willow", artist: "Taylor Swift", cover: "assets/audio/willow.jpg", drop: 6.0, hue: 21, sat: 0.09 }
+    { src: "assets/audio/seven-nation-army-8s.mp3", title: "Seven Nation Army", artist: "The White Stripes", cover: "assets/audio/seven-nation-army.jpg", drop: 0.64, hue: 10, sat: 0.4 },
+    { src: "assets/audio/father-stretch-my-hands-8s.mp3", title: "Father Stretch My Hands Pt. 1", artist: "Kanye West", cover: "assets/audio/father-stretch-my-hands.jpg", drop: 2.15, hue: 19, sat: 0.49 },
+    { src: "assets/audio/flower-in-a-hurricane-8s.mp3", title: "Flower In A Hurricane", artist: "Justice ft. Tame Impala, SZA, King Gizzard & the Lizard Wizard", cover: "assets/audio/flower-in-a-hurricane.jpg", drop: 1.07, hue: 339, sat: 0.27 },
+    { src: "assets/audio/stolen-dance-8s.mp3", title: "Stolen Dance", artist: "Milky Chance", cover: "assets/audio/stolen-dance.jpg", drop: 1.26, hue: 149, sat: 0.47 },
+    { src: "assets/audio/willow-8s.mp3", title: "willow", artist: "Taylor Swift", cover: "assets/audio/willow.jpg", drop: 1.59, hue: 21, sat: 0.09 }
   ];
 
 
@@ -539,6 +539,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
 
   const audio = new Audio();
   audio.preload = "none";
+  audio.loop = true;   /* the samples are eight seconds long, so each one goes round until the scene or the visitor changes it */
   let ctx = null, gainNode = null, lpf = null, analyser = null;
   let soundOn = false, started = false;
   const bad = new Set();
@@ -574,7 +575,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   }
   vibe.addEventListener("input", applyVibe);
 
-  /* ---- native frames: recorded from RAVE_MODE/main.py itself (see the .rmv files) ----
+  /* ---- native frames: each 8-second sample lit by the V3 engine in js/rave-engine.js (see the .rmv files) ----
      Header: "RMV1", fps u16, LED count u16, frame count u32; then zlib-deflated frames of
      [r,g,b × n][bass, treble][palette 3×rgb], all uint8. Played back locked to the audio clock. */
   let native = null;
@@ -639,7 +640,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   }
 
   function prevTrack() {
-    if (!started) { setSound(true); return; }
+    if (!started) { enableSound(true); return; }
     if (audio.currentTime > 3) { audio.currentTime = 0; return; }
     if (bad.size >= PLAYLIST.length) return;
     do { pos_i = (pos_i - 1 + order.length) % order.length; } while (bad.has(order[pos_i]));
@@ -720,59 +721,105 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     }
   }
 
-  async function setSound(on) {
+  const raveSoundBtn = document.getElementById("raveSound");
+  /* the swell: every start eases in from silence, slowly the first time; stopping is a quick fade, not a cut */
+  let swellFrom = 0, swellFor = 3200, stopT = 0;
+  const swell = () => { const u = clamp((performance.now() - swellFrom) / swellFor, 0, 1); return u * u * (3 - 2 * u); };
+  function showSound(on) {
+    soundBtn.setAttribute("aria-pressed", String(on));
+    soundLabel.textContent = on ? "SOUND: ON" : "SOUND: OFF";
+    document.body.classList.toggle("sound-on", on);
+    if (raveSoundBtn) raveSoundBtn.innerHTML = on ? '<span aria-hidden="true">❚❚</span> Turn sound off' : '<span aria-hidden="true">▶</span> Turn sound on';
+  }
+  /* brief: a pause the visitor didn't ask for (hidden tab, the freeze, the home page), so the controls keep saying "on" */
+  async function setSound(on, brief) {
     if (soundBtn.disabled) return;
     if (on) {
       if (!ctx) await buildGraph();
-      if (ctx.state === "suspended") await ctx.resume();
+      if (ctx.state !== "running") await Promise.race([ctx.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 1500))]);
+      if (ctx.state !== "running") { pPlay.checked = false; return; }
+      clearTimeout(stopT);
       if (!started) { started = true; loadTrack(order[pos_i]); }
       try { await audio.play(); } catch (err) { pPlay.checked = false; return; }
-    } else audio.pause();
+      if (!soundOn) swellFrom = performance.now();
+    } else {
+      if (soundOn) {
+        if (native && curIndex >= 0) ghost = { i: curIndex, t: audio.currentTime, frames: native };   /* the lights carry on in silence */
+        swellFor = 1200;
+      }
+      if (gainNode) gainNode.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
+      clearTimeout(stopT); stopT = setTimeout(() => audio.pause(), 280);
+    }
     soundOn = on;
-    soundBtn.setAttribute("aria-pressed", String(on));
-    soundLabel.textContent = on ? "SOUND: ON" : "SOUND: OFF";
     pPlay.checked = on;
     const tg = document.getElementById("pToggle");
     if (tg) { tg.innerHTML = on ? ICON_PAUSE : ICON_PLAY; tg.setAttribute("aria-label", on ? "Pause" : "Play"); }
     pPlay.setAttribute("aria-label", on ? "Pause" : "Play");
-    document.body.classList.toggle("sound-on", on);
+    if (!brief) showSound(on);
   }
-  /* sound is off until the visitor asks for it: the top-bar button, the car player, or the prompt inside Rave Mode */
-  let wantSound = false;
+  /* sound is on by default. Browsers only allow that once the visitor has clicked, tapped or pressed a key; where they
+     refuse, and after the visitor turns it off, it waits for the button, the car player or the top bar */
+  let wantSound = true, starting = false;
   soundBtn.addEventListener("click", () => { enableSound(!soundOn); });
-  soundBtn.setAttribute("aria-pressed", "false");
-  soundLabel.textContent = "SOUND: OFF";
+  showSound(false);
   pPlay.checked = false;
   /* turning sound on keeps whatever the cabin already cued (album + position), so the music matches the scene */
   async function enableSound(on) {
     wantSound = on;
     if (!on) { setSound(false); return; }
-    const cuedIdx = curIndex, cuedAt = audio.currentTime || 0;
+    if (starting) return;
+    starting = true;
+    const cuedIdx = curIndex, cuedAt = ghost && ghost.i === cuedIdx ? ghost.t : audio.currentTime || 0;
     if (!started && cuedIdx >= 0) pos_i = Math.max(0, order.indexOf(cuedIdx));
-    await setSound(true);
+    try { await setSound(true); } catch (e) { /* no audio here: the button stays */ }
+    starting = false;
+    if (!soundOn) { wantSound = false; showSound(false); return; }
+    if (!wantSound) { setSound(false); return; }   /* turned off again while it was starting */
     if (cuedIdx >= 0 && curIndex === cuedIdx && cuedAt > 0.5) {
       const seek = () => { try { audio.currentTime = cuedAt; } catch (e) { /* not seekable yet */ } };
       if (audio.readyState >= 1) seek(); else audio.addEventListener("loadedmetadata", seek, { once: true });
     }
   }
-  const raveSoundBtn = document.getElementById("raveSound");
-  if (raveSoundBtn) raveSoundBtn.addEventListener("click", () => enableSound(true));
+  if (raveSoundBtn) raveSoundBtn.addEventListener("click", () => enableSound(!wantSound || !soundOn));
+  async function mayPlay() {
+    if (navigator.userActivation && navigator.userActivation.hasBeenActive) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    const probe = new AC();
+    await Promise.race([probe.resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 800))]);
+    const ok = probe.state === "running";
+    probe.close().catch(() => {});
+    return ok;
+  }
+  /* the music plays while the cabin is open and in front of someone. The home page's preview, the freeze (hold, set by
+     js/car3d.js), the rest of the page and a hidden tab pause it, and it eases back in afterwards */
+  let asked = false, asking = false;
+  function tendSound() {
+    const pv = window.__pv, away = document.hidden || !!window.__rave.hold || rave.getBoundingClientRect().bottom < innerHeight * 0.5 || !!(pv && (!pv.on || pv.k > 0.5));
+    if (away) { if (soundOn) setSound(false, true); return; }
+    if (!wantSound || soundOn || starting || asking || curIndex < 0) return;
+    if (asked) { enableSound(true); return; }
+    asking = true;
+    mayPlay().then((ok) => { asking = false; asked = true; if (!ok && !soundOn && !starting) wantSound = false; });
+  }
+  setInterval(tendSound, 150);
+  document.addEventListener("visibilitychange", tendSound);
   /* hooks for the in-car display */
   window.__rave.toggle = () => { enableSound(!soundOn); };
   window.__rave.wake = () => {};
+  window.__rave.rest = () => { if (soundOn) setSound(false, true); };
   window.__rave.prev = prevTrack;
   const pToggle = document.getElementById("pToggle"), pPrev = document.getElementById("pPrev");
   pToggle.addEventListener("click", () => window.__rave.toggle());
   pPrev.addEventListener("click", prevTrack);
-  window.__rave.next = () => { if (!started) setSound(true); else nextTrack(); };
+  window.__rave.next = () => { if (!started) enableSound(true); else nextTrack(); };
   window.__rave.time = () => (ghost && ghost.frames ? [ghost.t, ghost.frames.total / ghost.frames.fps] : [audio.currentTime || 0, audio.duration || 0]);
   /* the cabin picks albums itself: load a given track, start it at a given second */
   window.__rave.tracks = PLAYLIST;
   Object.defineProperty(window.__rave, "index", { get: () => curIndex });
   window.__rave.play = async (i, at = 0) => {
     pos_i = Math.max(0, order.indexOf(i));
-    if (!started) { if (wantSound) await setSound(true); else loadTrack(i); }
-    else if (curIndex !== i) loadTrack(i);
+    if (curIndex !== i) loadTrack(i);
     const seek = () => { try { audio.currentTime = at; } catch (e) { /* not seekable yet */ } };
     if (audio.readyState >= 1) seek();
     else { audio.addEventListener("loadedmetadata", seek, { once: true }); audio.addEventListener("canplay", () => { if (Math.abs(audio.currentTime - at) > 0.6 && audio.currentTime < at) seek(); }, { once: true }); }
@@ -780,8 +827,8 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   };
   window.__rave.setLoop = (b) => { audio.loop = !!b; };
   Object.defineProperty(window.__rave, "want", { get: () => wantSound });
-  pPlay.addEventListener("change", () => { wantSound = pPlay.checked; setSound(pPlay.checked); });
-  pNext.addEventListener("click", () => { if (!started) setSound(true); else nextTrack(); });
+  pPlay.addEventListener("change", () => enableSound(pPlay.checked));
+  pNext.addEventListener("click", () => { if (!started) enableSound(true); else nextTrack(); });
   if (PLAYLIST.length < 2) pNext.title = "Add more tracks to the playlist to shuffle";
 
   /* x: how far into Rave Mode you are. 0 = the section edge is at the far edge of the screen,
@@ -816,6 +863,8 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     }
     const hold = window.__raveFilter;
     if (hold !== undefined) cutoff = Math.min(cutoff, 20000 * Math.pow(480 / 20000, 1 - hold));
+    const s = swell();
+    gain *= s; cutoff = Math.min(cutoff, 20000 * Math.pow(420 / 20000, 1 - s));
     if (ctx && soundOn) {
       gainNode.gain.setTargetAtTime(gain, ctx.currentTime, 0.12);
       lpf.frequency.setTargetAtTime(cutoff, ctx.currentTime, hold !== undefined && hold > 0.98 ? 0.03 : 0.1);
@@ -840,7 +889,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     if (soundOn) ghost = null;
     if (window.__pv && !window.__pv.on && window.__pv.k === 1) { requestAnimationFrame(frame); return; }
     if (raveVisible || soundOn) {
-      if (ghost && ghost.frames && !(window.__pv && window.__pv.reduce)) { ghost.t += dt; if (ghost.t > ghost.frames.total / ghost.frames.fps - 0.1) ghost.t = PLAYLIST[ghost.i].drop; }
+      if (ghost && ghost.frames && !(window.__pv && window.__pv.reduce)) { ghost.t += dt; if (ghost.t > ghost.frames.total / ghost.frames.fps - 0.1) ghost.t = 0; }
       const usedNative = ghost ? applyNative(ghost.frames, ghost.t) : soundOn && applyNative(native, audio.currentTime);
       if (!usedNative && !(soundOn && worklet)) engineStep(soundOn && analyser ? analyser : null);
       if (raveVisible) {

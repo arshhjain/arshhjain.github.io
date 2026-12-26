@@ -796,7 +796,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
     R.setLoop(true); R.play(i, at);
     if (!R.on) R.ghostPlay(i);
   }
-  let resume = false, at = 0;
+  let at = 0;
   const inOut = (q, a, b, c, d) => Math.min(smooth(a, b, q), 1 - smooth(c, d, q));
   const LINES = [["Every album has a world.", 0.6, 0.86, 1.08, 1.3, 1], ["Rave Mode puts you in it.", 1.68, 1.88, 2.12, 2.32, 2], ["Hold that beat.", 2.56, 2.78, 9, 10, 3]];
   let line = null, world = 1;
@@ -814,11 +814,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
     const want = ALBUMS[q < 0.7 ? 0 : 1];
     if (want !== playing) { playing = want; cue(want, Math.max(0, dropOf(want) - (q > 0.7 && q < 1.3 ? 5 : 0))); }
     if (at < 1.3 && q >= 1.3 && R.on && R.time()[0] < dropOf(playing) - 0.1) R.play(playing, dropOf(playing) - 0.08);
-    if (q >= 2.4 !== frozen) {
-      frozen = !frozen;
-      if (frozen) { resume = R.on; setTimeout(() => { if (frozen && R.on) R.toggle(); }, 420); }
-      else if (resume && !R.on) { resume = false; R.toggle(); }
-    }
+    frozen = R.hold = q >= 2.4;   /* js/main.js pauses the music for the freeze and eases it back afterwards */
     if (!R.on && !R.ghost && !frozen) R.ghostPlay(playing);
     at = q;
 

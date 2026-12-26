@@ -45,7 +45,7 @@ import { showSong } from "./rave-models.js";
     const t = window.__rave.tracks[i];
     const job = (async () => {
       const [pcm, img] = await Promise.all([fetch(t.src).then((r) => { if (!r.ok) throw new Error("missing"); return r.arrayBuffer(); }).then(decode), loadImg(t.cover)]);
-      return { i, title: t.title, artist: t.artist, src: t.src, cover: t.cover, img, from: t.drop, ...pcm, ...coloursOf(img), A: await analyseOff(pcm.L, pcm.R) };
+      return { i, title: t.title, artist: t.artist, src: t.src, cover: t.cover, img, from: 0, ...pcm, ...coloursOf(img), A: await analyseOff(pcm.L, pcm.R) };
     })();
     songs.set(i, job); job.catch(() => songs.delete(i));
     return job;
@@ -69,8 +69,8 @@ import { showSong } from "./rave-models.js";
     try {
       const s = await builtIn(i); if (loading !== i) return;
       song = s; env = envelopes(s.A, {}); envOld = envelopes(s.A, { trebleEngine: "legacy" });
-      /* the hardest hit just after the drop: the steepest climb in bass output */
-      let best = 0; const a = Math.round(5.6 * HZ), b = Math.min(s.A.n - 200, Math.round(9.2 * HZ));
+      /* the samples are cut so their hardest hit lands three seconds in: find the steepest climb in bass output there */
+      let best = 0; const a = Math.round(2.4 * HZ), b = Math.min(s.A.n - 200, Math.round(3.6 * HZ));
       for (let f = a; f < b; f++) { const q = env.bOut[f + 10] - env.bOut[f - 4]; if (q > best) { best = q; beatF = f; } }
       /* and from there, the frame where the light peaks: that is the beat the cabin holds */
       renderer = renderer || new LayoutRenderer(SEGMENTS, BEAT_ROOM, ROLES0, "independent");
@@ -294,7 +294,7 @@ import { showSong } from "./rave-models.js";
   async function choose(i) { const id = ++loadId; status(""); try { const s = await builtIn(i); if (id === loadId) wear(s); } catch (e) { if (id === loadId) status("That song didn't load. Try another one."); } }
   function stopRoom() { if (!playing) return; playing = false; silentT = au.currentTime; au.pause(); $("rvPlay").innerHTML = '<span aria-hidden="true">▶</span> Play'; }
   async function startRoom() {
-    if (!mine) return; stopHearing(); if (window.__rave.on) window.__rave.toggle();
+    if (!mine) return; stopHearing(); window.__rave.rest();
     playing = true; const at = silentT;
     const seek = () => { try { au.currentTime = at; } catch (e) { /* not seekable yet */ } };
     if (au.readyState >= 1) seek(); else au.addEventListener("loadedmetadata", seek, { once: true });
