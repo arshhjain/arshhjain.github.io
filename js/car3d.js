@@ -329,16 +329,24 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
   /* ---------------- the four light zones (LED order = the real strip) ----------------
      seg 0 (73): dash sweep · seg 1 (34): driver door · seg 2 (56): console, both sides · seg 3 (34): passenger door */
   const zones = [];
-  function lightLine(points, idx, radius = 0.0045) {
+  function lightLine(points, idx, radius = 0.0045, ends = 0) {
     const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-    const geo = new THREE.TubeGeometry(curve, Math.max(24, idx.length * 2), radius, 6, false);
-    /* along the tube u runs from its first LED to its last, so it reads its colour straight out of the strip */
-    const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (idx[0] + 0.5 + uv.getX(i) * (idx.length - 1)) / 197, 0.5);
+    /* a flat ribbon down the middle of the line, two corners at each step; the shader turns it to face the camera.
+       led runs from the line's first LED to its last, so it reads its colour straight out of the strip. With ends, the line
+       has faded out by that share of the way from its middle to its tips, before the curve of the dash can cut it off. */
+    const n = Math.max(24, idx.length * 2), at = [], dir = [], side = [], led = [], index = [];
+    for (let i = 0; i <= n; i++) {
+      const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n), fade = ends ? 1 - smooth(ends * 0.3, ends, Math.abs(i / n * 2 - 1)) : 1;
+      for (const q of [-1, 1]) { at.push(p.x, p.y, p.z); dir.push(t.x, t.y, t.z); side.push(q, radius); led.push((idx[0] + 0.5 + i / n * (idx.length - 1)) / 197, fade); }
+      if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    }
+    const geo = new THREE.BufferGeometry().setIndex(index);
+    for (const [k, v, w] of [["position", at, 3], ["dir", dir, 3], ["side", side, 2], ["led", led, 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, w));
     zones.push({ geo, idx, curve });
   }
   const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
   const D = S; /* driver side sign */
-  lightLine([[-0.79, 0.9, -0.63], [-0.5, 0.895, -0.585], [0, 0.893, -0.575], [0.5, 0.895, -0.585], [0.79, 0.9, -0.63]].map(([x, y, z]) => [x * (RHD ? 1 : -1), y, z]), range(0, 73));
+  lightLine([[-0.79, 0.9, -0.63], [-0.5, 0.895, -0.581], [0, 0.893, -0.571], [0.5, 0.895, -0.581], [0.79, 0.9, -0.63]].map(([x, y, z]) => [x * (RHD ? 1 : -1), y, z]), range(0, 73), 0.0019, 0.42);
   lightLine([[D * 0.776, 0.905, -0.66], [D * 0.774, 0.92, 0.0], [D * 0.774, 0.915, 0.72], [D * 0.776, 0.9, 1.25]], range(73, 107));
   lightLine([[-0.142, 0.585, -0.66], [-0.142, 0.585, 0.38]], range(107, 135), 0.0038);
   lightLine([[0.142, 0.585, -0.66], [0.142, 0.585, 0.38]], range(135, 163), 0.0038);
@@ -353,14 +361,38 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
   /* the four zones again, as seams in the passenger-side dash face */
   /* each one runs the full width of the dash, following its contour: cowl seam, wood band, knee seam */
   [[0, 73, 0.948, -0.62], [73, 107, 0.877, -0.567], [107, 163, 0.842, -0.567], [163, 197, 0.68, -0.552]].forEach(([a, b, y, z]) => {
-    lightLine([[-0.79, y, z - 0.05], [-0.45, y, z - 0.005], [0, y, z + 0.008], [0.45, y, z - 0.005], [0.79, y, z - 0.05]], range(a, b), 0.0019);
+    lightLine([[-0.79, y, z - 0.05], [-0.45, y, z - 0.005], [0, y, z + 0.008], [0.45, y, z - 0.005], [0.79, y, z - 0.05]], range(a, b), 0.0019, 0.62);
   });
 
   /* the strip itself: 197 pixels, sent once a frame, drawn by every line in one go */
   const strip = new Uint8Array(197 * 4).fill(255), stripTex = new THREE.DataTexture(strip, 197, 1);
   stripTex.colorSpace = THREE.SRGBColorSpace; stripTex.minFilter = stripTex.magFilter = THREE.LinearFilter; stripTex.needsUpdate = true;
-  const lines = new THREE.Mesh(mergeGeometries(zones.map((z) => z.geo)), new THREE.MeshBasicMaterial({ map: stripTex, toneMapped: false, fog: false }));
-  car.add(lines);
+  /* These lines are far brighter than anything beside them and often only a pixel wide, so multisampling can't smooth them:
+     even a sliver of one fills its pixel. Each fades out across its own edge instead, and never gets thinner than a pixel.
+     They sit in seams, so their depth is taken a little nearer, or the dash would cut them into steps. */
+  const glow = { strip: { value: stripTex }, gain: { value: 1 }, rows: { value: 1 } };
+  const lines = new THREE.Mesh(mergeGeometries(zones.map((z) => z.geo)), new THREE.ShaderMaterial({
+    uniforms: glow, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    vertexShader: `
+      attribute vec3 dir; attribute vec2 side; attribute vec2 led; uniform float rows; varying vec2 vLed; varying float vOff, vHalf;
+      void main() {
+        vec4 c = modelViewMatrix * vec4(position, 1.0);
+        vec3 t = (modelViewMatrix * vec4(dir, 0.0)).xyz, across = cross(t, c.xyz);
+        float px = 2.0 * max(-c.z, 0.02) / (projectionMatrix[1][1] * rows), wide = max(side.y, 0.85 * px);
+        vLed = led; vHalf = wide / px; vOff = side.x * (vHalf + 1.0);
+        c.xyz += across / max(length(across), 1e-5) * side.x * (wide + px);
+        gl_Position = projectionMatrix * c;
+        vec4 near = projectionMatrix * vec4(c.xyz * (1.0 - min(0.5, (side.y + 0.002) / length(c.xyz))), 1.0);
+        gl_Position.z = near.z / near.w * gl_Position.w;
+      }`,
+    fragmentShader: `
+      uniform sampler2D strip; uniform float gain; varying vec2 vLed; varying float vOff, vHalf;
+      void main() {
+        float a = clamp((vHalf + 1.0 - abs(vOff)) * 0.5, 0.0, 1.0);
+        gl_FragColor = vec4(texture2D(strip, vec2(vLed.x, 0.5)).rgb * gain, a * a * a * vLed.y);
+      }`
+  }));
+  lines.frustumCulled = false; car.add(lines);
 
   /* light spill onto the cabin: the dash, a door each side, the footwells */
   const spill = [
@@ -417,7 +449,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   /* the cabin is always drawn into the same buffer, so only that one needs smooth edges */
-  composer.passes[2].needsSwap = false;
+  composer.passes[2].needsSwap = false; composer.renderTarget2.samples = 4;
 
   let baseFov = 76, holdFov = 1;
   let cw = 0, ch = 0;   /* the canvas's size on the page */
@@ -433,13 +465,14 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
   /* the shared governor picks the pixel ratio and says when the buffers have to follow */
   function fitBuffers(w, h) {
     if (!w || !h) return false;
-    const changed = window.__gfx.fit(renderer, w, h, 0.6);
+    const changed = window.__gfx.fit(renderer, w, h, 0.5);
     if (changed) {
-      const samples = window.__gfx.level < 2 ? 4 : 0, into = composer.renderTarget2;
-      if (into.samples !== samples) { into.dispose(); into.samples = samples; }
       composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+      glow.rows.value = composer.renderTarget2.height;
+      /* the glow is a blur, so it is worked out on a smaller picture: it was half the cost of a frame */
+      const k = Math.min(1, 0.75 / renderer.getPixelRatio()); bloom.setSize(composer.renderTarget2.width * k, composer.renderTarget2.height * k);
     }
-    bloom.enabled = window.__gfx.level < 2;
+    bloom.enabled = window.__gfx.level < window.__gfx.last;
     return changed;
   }
   new ResizeObserver(resize).observe(canvas);
@@ -623,7 +656,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
     const E = R.engine;
     const boost = (1.9 + 3.2 * fz) * world * (1 - lift); /* linear, so this is gentler than it looks; lines still cross the bloom threshold on hits */
     for (let i = 0; i < 197; i++) saturate(show.rs[i], show.gs[i], show.bs[i], strip, i * 4);   /* the texture is sRGB, so the GPU decodes it */
-    stripTex.needsUpdate = true; lines.material.color.setScalar(boost);
+    stripTex.needsUpdate = true; glow.gain.value = boost;
     for (const s of spill) {
       let r0 = 0, g0 = 0, b0 = 0;
       for (const i of s.idx) { r0 += show.rs[i]; g0 += show.gs[i]; b0 += show.bs[i]; }
