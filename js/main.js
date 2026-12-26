@@ -415,60 +415,8 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     return { c2, c3, bg };
   }
 
-  /* palette from album art: port of extract_color_candidates() + resolve_palette() in main.py */
-  function extractCandidates(img) {
-    const cv = document.createElement("canvas");
-    cv.width = cv.height = 48;
-    const cx = cv.getContext("2d", { willReadFrequently: true });
-    cx.imageSmoothingEnabled = false;
-    cx.drawImage(img, 0, 0, 48, 48);
-    const d = cx.getImageData(0, 0, 48, 48).data, px = [];
-    for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
-    /* 12-colour quantise (k-means stands in for Pillow's FASTOCTREE) */
-    const K = 12;
-    let cents = Array.from({ length: K }, (_, i) => px[Math.floor(((i + 0.5) / K) * px.length)].slice());
-    let counts = new Array(K).fill(0);
-    for (let it = 0; it < 8; it++) {
-      const sums = cents.map(() => [0, 0, 0]); counts = new Array(K).fill(0);
-      for (const p of px) {
-        let bi = 0, bd = Infinity;
-        for (let i = 0; i < K; i++) { const c = cents[i], dd = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (dd < bd) { bd = dd; bi = i; } }
-        sums[bi][0] += p[0]; sums[bi][1] += p[1]; sums[bi][2] += p[2]; counts[bi]++;
-      }
-      cents = cents.map((c, i) => (counts[i] ? sums[i].map((v) => v / counts[i]) : c));
-    }
-    const out = [];
-    cents.forEach((c, i) => {
-      if (!counts[i]) return;
-      const hsv = rgb2hsv(c);
-      if (hsv[2] < 0.10) return;
-      out.push({ rgb: c, hsv, score: hsv[1] * 0.6 + hsv[2] * 0.3 + (counts[i] / 2304) * 2.5 });
-    });
-    return out.sort((a, b) => b.score - a.score);
-  }
-  const CONES = [0.15, 0.25, 0.35, 0.50];
+  /* palette from album art: js/rave-palette.js, shared with the rest of the Rave Mode page */
   const CONE_NAMES = ["Cozy", "Lounge", "Accurate", "Rave"];
-  const cleanSub = (c) => { const m = Math.max(...c); return m ? c.map((v) => (v / m > 0.06 ? v : 0)) : [0, 0, 0]; };
-  function resolvePalette(cands, cone) {
-    if (!cands || !cands.length) return [[30, 30, 60], [255, 255, 255], [0, 150, 255]];
-    const top = cands.slice(0, 6).map((c) => c.hsv[1]);
-    const maxS = Math.max(...top), avgS = top.reduce((a, b) => a + b, 0) / top.length;
-    if (maxS < 0.15 || (avgS < 0.08 && maxS < 0.25)) return [[28, 28, 34], [255, 255, 255], [180, 190, 205]];
-    const maxH = CONES[cone];
-    const bassH = cands[0].hsv;
-    let trebH = null;
-    for (const c of cands.slice(1)) {
-      const hd = Math.min(Math.abs(bassH[0] - c.hsv[0]), 1 - Math.abs(bassH[0] - c.hsv[0]));
-      if (hd >= 0.08 && hd <= maxH) { trebH = c.hsv; break; }
-    }
-    if (!trebH) trebH = [(bassH[0] + maxH / 2) % 1, bassH[1], bassH[2]];
-    const bs = Math.max(0.4, bassH[1]);
-    const treble = cleanSub(hsv2rgb([trebH[0], bs, 1]));
-    const bass = cleanSub(hsv2rgb([bassH[0], bs, 1]));
-    let mid = (bassH[0] + trebH[0]) / 2;
-    if (Math.abs(bassH[0] - trebH[0]) > 0.5) mid = (mid + 0.5) % 1;
-    return [hsv2rgb([mid, 0.35, 0.40]), bass, treble];
-  }
 
   /* ================= the room: the strip lives on the screen edges that border Rave Mode =================
      Arriving from above, the section is exposed along the bottom of the screen, so light comes in from the
@@ -622,7 +570,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
   }
   function applyVibe() {
     vibeName.textContent = CONE_NAMES[+vibe.value];
-    if (candidates) { engine.target = resolvePalette(candidates, +vibe.value); setPaletteVars(engine.target); sendPalette(engine.target); }
+    if (candidates) { engine.target = candidates; setPaletteVars(engine.target); sendPalette(engine.target); }
   }
   vibe.addEventListener("input", applyVibe);
 
@@ -679,9 +627,10 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     if (t.cover) {
       const img = new Image();
       img.onload = () => {
+        if (curIndex !== i) return;   /* skipped on before this cover arrived: its colours would land on the wrong song */
         coverSrc = t.cover;
         flipCover(t.cover);
-        try { candidates = extractCandidates(img); applyVibe(); } catch (e) { candidates = null; }
+        try { candidates = window.__coverPalette.from(img).palette; applyVibe(); } catch (e) { candidates = null; }
       };
       img.src = t.cover;
     }

@@ -30,7 +30,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=IBM+Plex+Mono:wght@400;500;600&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css?v=2612260040">
 <link rel="stylesheet" href="css/pages.css?v=2612260040">
-<link rel="stylesheet" href="css/rave-page.css?v=2612260040">
+<link rel="stylesheet" href="css/rave-page.css?v=2612260459">
 <link rel="expect" href="rave/#ready" blocking="render">
 </head>
 <body class="project" data-id="rave">
@@ -106,7 +106,7 @@
     <div class="rv-steps" id="rvSteps">
       <article data-k="hear"><h4>It listens.</h4><p>Rave Mode hears whatever the PC is playing, straight from Windows. No cable, no plugin. The sound arrives in slices about 5 milliseconds long.</p><small>WASAPI loopback · 48 kHz · 256 samples a slice</small></article>
       <article data-k="split"><h4>It finds the hit.</h4><p>Bass has to beat its own recent average. Treble has to jump within about 10 milliseconds. Steady hum and hiss stay dark.</p><small>FFT in NumPy · bass under 250 Hz · treble over 2.2 kHz · V3 engine, in development</small></article>
-      <article data-k="colour"><h4>The cover picks the colours.</h4><p>The strongest colour drives the bass. Treble takes a neighbouring hue, from the cover if it has one. The resting glow sits between the two.</p><small>Windows media session · Pillow · HSV</small></article>
+      <article data-k="colour"><h4>The cover picks the colours.</h4><p>The colour that fills most of the cover drives the bass, and the next one drives the treble. A one-colour cover gets a pale tint instead.</p><small>Windows media session · Pillow · NumPy</small></article>
       <article data-k="paint"><h4>The beat becomes a shape.</h4><p>Bass swells from the middle of each strip. Treble flashes towards the ends. The harder the hit, the brighter it gets, and big hits spread wider.</p><small>Gaussian blooms · one set per strip</small></article>
       <article data-k="send"><h4>It leaves over Wi-Fi.</h4><p>Every LED's colour goes out in one small packet, up to 50 times a second, to a small controller wired to the strip. 197 LEDs is just my setup.</p><small>UDP · WLED on the controller · 2 bytes + 3 per LED</small></article>
       <article data-k="debug"><h4>I built a debugger for it.</h4><p>It plots what the engine does to each slice of sound. Version 3 flashes only on a sudden attack, so steady hiss stays dark. Switch versions to compare.</p><small>From my developer tools for V3, which is still in development</small></article>
@@ -165,13 +165,14 @@
 } }
 </script>
 <script src="js/chapters.js?v=2612260040"></script>
-<script src="js/main.js?v=2612260040"></script>
+<script src="js/rave-palette.js?v=2612260459"></script>
+<script src="js/main.js?v=2612260459"></script>
 <script src="js/pages.js?v=2612260040"></script>
 <script src="js/input.js?v=2612260040"></script>
 <script src="js/cursor.js?v=2612260040" defer></script>
 <script type="module">
 /* acts two to four load once the cabin has drawn, or after five seconds if it can't draw */
-let off = false; const go = () => { if (off) return; off = true; import(new URL("js/rave-page.js?v=2612260040", document.baseURI)); };
+let off = false; const go = () => { if (off) return; off = true; import(new URL("js/rave-page.js?v=2612260459", document.baseURI)); };
 addEventListener("cabin", go, { once: true }); setTimeout(go, 5000);
 </script>
 <script type="module" src="js/car3d.js?v=2612260040"></script>

@@ -93,7 +93,7 @@ html.pv .rv-go { opacity: 0; visibility: hidden; }
 /* ---------- act four: where it lives ---------- */
 .rv-lives { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 56px clamp(28px, 6vw, 110px); padding: 12vh var(--pad) 14vh; }
 .rv-lives h3 { font-size: clamp(30px, 4vw, 64px); text-wrap: balance; }
-.rv-lives canvas { display: block; width: 100%; height: clamp(260px, 44vh, 460px); margin-bottom: 30px; }
+.rv-lives canvas { display: block; width: 100%; height: clamp(280px, 52vh, 560px); margin-bottom: 30px; }
 .rv-lives p { max-width: 46ch; margin: 22px 0 0; font-size: clamp(16px, 1.3vw, 20px); color: #d3d0c6; }
 .rv-lives .rv-links { grid-column: 1 / -1; max-width: none; margin: 0; display: flex; flex-wrap: wrap; gap: 12px; }
 

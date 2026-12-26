@@ -1,5 +1,6 @@
-import { SR, CHUNK, HZ, KNOBS, DZ_B, DZ_T, BASS_BINS, stereoFFT, envelopes, resolvePalette, dominant, LayoutRenderer, Player } from "./rave-engine.js";
+import { SR, CHUNK, HZ, KNOBS, DZ_B, DZ_T, BASS_BINS, stereoFFT, envelopes, LayoutRenderer, Player } from "./rave-engine.js";
 import { Room, SEGMENTS, Calm, expose } from "./rave-room.js";
+import { showSong } from "./rave-models.js";
 
 /* DWG 004, acts two to four. Act two follows the beat the cabin froze on through the engine; act three hands the engine
    to the visitor; one canvas over the page carries the 197 lights between the three. */
@@ -32,8 +33,7 @@ import { Room, SEGMENTS, Calm, expose } from "./rave-room.js";
     const c = document.createElement("canvas"); c.width = c.height = 48;
     const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = false;
     const s = Math.min(img.naturalWidth, img.naturalHeight); g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, 48, 48);
-    const cands = dominant(g.getImageData(0, 0, 48, 48).data);
-    return { cands, palette: resolvePalette(cands), tiny: c };
+    return { img, ...window.__coverPalette.from(img), tiny: c };
   }
   async function decode(buf) {
     const ctx = new OfflineAudioContext(2, 1, SR), a = await ctx.decodeAudioData(buf);
@@ -156,7 +156,7 @@ import { Room, SEGMENTS, Calm, expose } from "./rave-room.js";
       if (k > 0) { g.save(); g.beginPath(); g.rect(x0, y0, sz, sz * k); g.clip(); g.drawImage(song.tiny, 0, 0, n, n, x0, y0, sz, sz); g.restore(); if (k < 1) { g.fillStyle = HOT; g.fillRect(x0, y0 + sz * k - 1, sz, 2); } }
       const c = song.cands.slice(0, 6), names = ["Resting glow", "Bass", "Treble"], order = [1, 2, 0], bar = w > 560 || !wide ? 0.5 : 0.34;
       const px = wide ? sz + w * 0.07 : 0, pw = w - px, sw = pw / 6, sy = wide ? Math.max(y0, 22) : sz + 26, sh = wide ? sz * 0.16 : 26;
-      label(g, "Strongest colours", px, sy - 9);
+      label(g, "Colours on the cover", px, sy - 9);
       c.forEach((q, i) => { const e = spring((u - 0.3 - i * 0.05) * 2.4); g.fillStyle = css(q); g.fillRect(px + i * sw, sy + sh * (1 - e), sw - 5, sh * Math.max(0, e)); });
       const ry = sy + sh + (wide ? sz * 0.13 : 16), rh = ((wide ? y0 + sz : h) - ry) / 3;
       order.forEach((p, r) => {
@@ -289,7 +289,7 @@ import { Room, SEGMENTS, Calm, expose } from "./rave-room.js";
     const keep = playing; stopRoom(); mine = s; relight(true); silentT = s.from;
     $("rvArt").src = s.cover; $("rvTitle").textContent = s.title; $("rvArtist").textContent = s.artist;
     [...picks.children].forEach((b, i) => b.setAttribute("aria-pressed", String(s.i === i)));
-    au.src = s.src; if (keep) startRoom();
+    showSong(s.img, s.title, s.artist); au.src = s.src; if (keep) startRoom();
   }
   async function choose(i) { const id = ++loadId; status(""); try { const s = await builtIn(i); if (id === loadId) wear(s); } catch (e) { if (id === loadId) status("That song didn't load. Try another one."); } }
   function stopRoom() { if (!playing) return; playing = false; silentT = au.currentTime; au.pause(); $("rvPlay").innerHTML = '<span aria-hidden="true">▶</span> Play'; }
@@ -332,7 +332,7 @@ import { Room, SEGMENTS, Calm, expose } from "./rave-room.js";
       const A = await analyseOff(pcm.L, pcm.R, (p) => { if (id === loadId) status(`Analysing your song, ${Math.round(p * 100)}%`); }); if (id !== loadId) return;
       let look = null, cover = mine ? mine.cover : window.__rave.tracks[0].cover, note = "No cover inside that file, so it's using the last one. Add yours with Change the cover.";
       if (tags.cover) { const u = URL.createObjectURL(tags.cover); try { look = coloursOf(await loadImg(u)); if (ownCover) URL.revokeObjectURL(ownCover); cover = ownCover = u; note = ""; } catch (e) { URL.revokeObjectURL(u); } }
-      if (!look) look = mine ? { cands: mine.cands, palette: mine.palette } : coloursOf(await loadImg(cover));
+      if (!look) look = mine ? { img: mine.img, cands: mine.cands, palette: mine.palette } : coloursOf(await loadImg(cover));
       if (id !== loadId) return;
       const old = ownUrl; ownUrl = URL.createObjectURL(file);
       wear({ i: -1, title: tags.title || file.name.replace(/\.[^.]+$/, ""), artist: tags.artist || "Your song", src: ownUrl, cover, from: 0, A, ...look });
@@ -342,7 +342,7 @@ import { Room, SEGMENTS, Calm, expose } from "./rave-room.js";
   }
   async function takeCover(file) {
     if (!mine) return; const u = URL.createObjectURL(file);
-    try { const look = coloursOf(await loadImg(u)); mine = { ...mine, ...look, cover: u }; if (ownCover) URL.revokeObjectURL(ownCover); ownCover = u; $("rvArt").src = u; relight(false); status(""); }
+    try { const look = coloursOf(await loadImg(u)); mine = { ...mine, ...look, cover: u }; if (ownCover) URL.revokeObjectURL(ownCover); ownCover = u; $("rvArt").src = u; showSong(mine.img, mine.title, mine.artist); relight(false); status(""); }
     catch (e) { URL.revokeObjectURL(u); status("That image didn't open. Try a JPG or PNG."); }
   }
   $("rvSong").addEventListener("change", (e) => { if (e.target.files[0]) takeSong(e.target.files[0]); e.target.value = ""; });

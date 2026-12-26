@@ -251,30 +251,6 @@ function background(c, brightness) {
   const pwm = 4.5 + 33.5 * Math.pow(clamp((brightness - 0.005) / 0.995, 0, 1), 1.15), mx = Math.max(...c, 1);
   return c.map((v) => (v / mx > 0.03 ? Math.sqrt(Math.max(1.8, pwm * v / mx) * 255) : 0));
 }
-/* three colours from a cover's dominant colours: [[r, g, b], score] sorted by score */
-export function resolvePalette(cands, cone = 0.35) {
-  if (!cands.length) return [[30, 30, 60], [255, 255, 255], [0, 150, 255]];
-  const hs = cands.map((c) => rgb2hsv(...c)), top = hs.slice(0, 6).map((h) => h[1]), mx = Math.max(...top), av = top.reduce((a, b) => a + b, 0) / top.length;
-  if (mx < 0.15 || (av < 0.08 && mx < 0.25)) return [[28, 28, 34], [255, 255, 255], [180, 190, 205]];
-  const clean = (c) => { const m = Math.max(...c); return c.map((v) => (v / m > 0.06 ? v : 0)); };
-  const dist = (a, b) => Math.min(Math.abs(a - b), 1 - Math.abs(a - b));
-  const bass = hs[0], hit = hs.slice(1).find((h) => dist(bass[0], h[0]) >= 0.08 && dist(bass[0], h[0]) <= cone), th = hit ? hit[0] : (bass[0] + cone / 2) % 1;
-  const s = Math.max(0.4, bass[1]); let mid = (bass[0] + th) / 2; if (Math.abs(bass[0] - th) > 0.5) mid = (mid + 0.5) % 1;
-  return [hsv2rgb(mid, 0.35, 0.40), clean(hsv2rgb(bass[0], s, 1)), clean(hsv2rgb(th, s, 1))];
-}
-/* dominant colours of 48 × 48 RGBA pixels, scored as main.py scores them (k-means in place of Pillow's octree) */
-export function dominant(d) {
-  const px = []; for (let i = 0; i < d.length; i += 4) px.push([d[i], d[i + 1], d[i + 2]]);
-  let cs = Array.from({ length: 12 }, (_, i) => px[Math.floor((i + 0.5) / 12 * px.length)].slice()), n = [];
-  for (let it = 0; it < 10; it++) {
-    const sum = cs.map(() => [0, 0, 0]); n = new Array(12).fill(0);
-    for (const p of px) { let bi = 0, bd = 1e9; for (let i = 0; i < 12; i++) { const c = cs[i], q = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2; if (q < bd) { bd = q; bi = i; } } sum[bi][0] += p[0]; sum[bi][1] += p[1]; sum[bi][2] += p[2]; n[bi]++; }
-    cs = cs.map((c, i) => (n[i] ? sum[i].map((v) => v / n[i]) : c));
-  }
-  return cs.map((c, i) => { const h = rgb2hsv(...c); return { c, v: h[2], score: h[1] * 0.6 + h[2] * 0.3 + n[i] / px.length * 2.5, n: n[i] }; })
-    .filter((q) => q.n && q.v >= 0.10).sort((a, b) => b.score - a.score).map((q) => q.c);
-}
-
 /* ---------- LEDs with a place in the room (layout.py) ---------- */
 export class LayoutRenderer {
   /* segments: [start, end) per strip · lines: [x0, y0, x1, y1] per strip in room units 0–1 · roles: both | bass | treble | ambient | off */
