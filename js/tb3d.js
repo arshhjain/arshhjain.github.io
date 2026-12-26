@@ -4,8 +4,9 @@ import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
 /* DWG 002: Turbine blade triage. The world outside the window; the desk itself is js/triage.js.
    Opening: an operator slumped outside the site cabin while a drone works the farm. Every photo it takes flies to his
    monitor and lands on it as one more tile.
-   Chapter 1 (your turn): the camera pushes into the monitor and the monitor's screen grows into the triage desk. The farm stays
-   visible above it like a window, with the drone still scanning and its photos dropping into the tray.
+   Chapter 1 (your turn): one rise. The camera lifts from the cabin to look over the farm while the triage desk slides up
+   over the operator. The farm stays visible above it like a window, with the drone still scanning and its photos
+   dropping into the tray.
    Chapters 2 and 3 (the model, all 159): the desk plays them; out here the drone keeps working.
    Chapter 4 (crews out): the desk drops away, the crews drive out, each turbine they reach spins up, the operator is on his feet. */
 {
@@ -448,7 +449,7 @@ import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
     function aim(a) {
       const m = project(MON_MID);
       if (a <= 0) { target.x = m.x; target.y = m.y; return; }
-      const r = inboxAt, k = sm(0.35, 0.8, a);
+      const r = inboxAt, k = sm(0.12, 0.5, a);   /* the photos change course from the monitor to the tray */
       target.x = mix(m.x, r.x, k); target.y = mix(m.y, r.y, k);
     }
     const inboxAt = { x: 0, y: 0, left: 0, top: 0 };
@@ -460,7 +461,7 @@ import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
         f.t += dt / 1.25;
         if (f.t >= 1) { f.on = false; f.e.style.opacity = 0; land(f); continue; }
         const u = f.t * f.t * (3 - 2 * f.t), s = project(f.from), q = arc(s.x, s.y, target.x, target.y, u);
-        const sc = a > 0.5 ? mix(0.45, 1, sm(0, 0.35, f.t)) * mix(1, 0.8, sm(0.8, 1, f.t)) : mix(0.4, 1, sm(0, 0.4, f.t)) * mix(1, 0.32, sm(0.55, 1, f.t));
+        const sc = mix(0.42, 1, sm(0, 0.38, f.t)) * mix(1, mix(0.32, 0.8, sm(0.12, 0.5, a)), sm(0.6, 1, f.t));
         f.e.style.opacity = (alpha * sm(0, 0.08, f.t)).toFixed(3);
         f.e.style.transform = `translate3d(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px, 0) translate(-50%, -50%) scale(${sc.toFixed(3)}) rotate(${((1 - f.t) * 10 - 4).toFixed(1)}deg)`;
       }
@@ -545,9 +546,6 @@ import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
     const SW = { pos: V(19, 24, 24), fov: 40 };
     /* end: back over the cabin, operator on his feet, the road and the farm behind him */
     const S3 = { pos: V(CAB.x - 8, 6.4, CAB.z + 20), look: V(CAB.x + 17, 7, CAB.z - 70), fov: 42 };
-    const nrm = new THREE.Vector3(0, 0, 1).applyQuaternion(screen.quaternion);
-    const FACE = MON_MID.clone().addScaledVector(nrm, 1.25);
-    const pushCam = new THREE.CatmullRomCurve3([S0.pos.clone(), S0.pos.clone().lerp(FACE, 0.6).add(V(0, 0.1, 0)), FACE.clone(), V(CAB.x + 4, 8, CAB.z + 9), SW.pos.clone()], false, "centripetal");
     /* an upright screen gets its own two framings: closer in, the operator and the monitor side by side in the lower third */
     const FRAMED = { wide: [S0, S3].map((s) => ({ pos: s.pos.clone(), look: s.look.clone(), fov: s.fov })), tall: [
       { pos: V(CAB.x - 1.2, 1.7, CAB.z + 11), look: V(CAB.x + 5.4, 6.5, CAB.z - 23.4), fov: 50 },
@@ -556,7 +554,6 @@ import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
     function setShots() {
       const f = window.innerWidth / window.innerHeight < 0.85 ? FRAMED.tall : FRAMED.wide;
       [S0, S3].forEach((s, i) => { s.pos.copy(f[i].pos); s.look.copy(f[i].look); s.fov = f[i].fov; });
-      pushCam.points[0].copy(S0.pos); pushCam.points[1].copy(S0.pos).lerp(FACE, 0.6).y += 0.1;
     }
     setShots();
     const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmpP = new THREE.Vector3(), tmpL = new THREE.Vector3(), winLook = new THREE.Vector3(), dronePos = new THREE.Vector3();
@@ -687,10 +684,11 @@ import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
     })();
     resize();
 
+    const RISE = [0.04, 0.88];   /* the stretch of the way to your turn in which the desk comes up */
     let endState = false, deskAsleep = null, deskOn = null;
-    const leadEl = headEl.querySelector(".sheet-lead"), tagEl = headEl.querySelector(".tag"), titleEls = [headEl.querySelector(".dwg"), headEl.querySelector("h3")], annotIn = annot.querySelector("span");
+    const leadEl = headEl.querySelector(".sheet-lead"), tagEl = headEl.querySelector(".tag"), annotIn = annot.querySelector("span");
     /* words: a block holds around its own chapter, is gone before the half way mark, and drifts with the scroll */
-    const DRIFT = 26, near = (i) => (i ? 1 - sm(0.36, 0.495, Math.abs(q - i)) : 1 - sm(0.15, 0.25, q));   /* the first words clear before the dark window is behind them */
+    const DRIFT = 26, near = (i) => 1 - sm(0.36, 0.495, Math.abs(q - i));
     const block = (el, i) => { fade(el, near(i)); put(el, "transform", `translate3d(0, ${((i - q) * DRIFT).toFixed(1)}px, 0)`); };
     function frame(now, dt) {
       q = pv && pv.k > 0 ? 0 : window.__chapters.q(section);
@@ -730,16 +728,18 @@ import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
       man.g.position.y = hop;
       stepVans(now, e);
 
-      /* camera: establishing → into the monitor → up to the window over the farm → back down to the cabin */
-      const cp = a, cu = cp < 0.5 ? 0.5 * Math.sin(Math.PI * cp) : cp;
+      /* camera: beside the cabin → one lift to the window over the farm → back down to the cabin. It faces the farm all the
+         way, so nothing swings past: the turn is only as much as the horizon has to move */
       const horizon = mix(tops[0] / H - (upright() ? 0.07 : 0.075), tops[1] / H - 0.05, w), dip = (0.5 - horizon) * 2 * Math.tan((SW.fov * Math.PI) / 360);
       winLook.set(SW.pos.x + 4, SW.pos.y - dip * 124, SW.pos.z - 124);
-      camPos.copy(a > 0 ? pushCam.getPoint(cu) : S0.pos);
-      camLook.copy(S0.look).lerp(MON_MID, sm(0.05, 0.42, cp)).lerp(winLook, sm(0.5, 0.95, cp));
-      let fov = mix(S0.fov, SW.fov, sm(0, 1, a));
+      const lift = a * (0.4 + 0.6 * a);   /* slow off the ground: the cabin is close, so it moves most on screen */
+      camPos.copy(S0.pos).lerp(SW.pos, lift);
+      tmpP.copy(S0.look).sub(S0.pos).setLength(124); tmpL.copy(winLook).sub(SW.pos);
+      camLook.copy(tmpP.lerp(tmpL, lift)).add(camPos);
+      let fov = mix(S0.fov, SW.fov, a);
       if (e > 0) {
         tmpP.copy(SW.pos).lerp(S3.pos, e); tmpP.y += Math.sin(Math.PI * e) * 3;
-        camPos.lerp(tmpP, 1); camLook.lerp(S3.look, e); fov = mix(SW.fov, S3.fov, e);
+        camPos.copy(tmpP); camLook.lerp(S3.look, e); fov = mix(SW.fov, S3.fov, e);
       }
       if (box) fov = show.shoot(pv.k, camPos, camLook);
       camera.position.copy(camPos); camera.lookAt(camLook); camera.fov = fov;
@@ -747,20 +747,15 @@ import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
       if (box) pv.lens(camera, box, box.w * (box.w / box.h > 0.9 ? mix(nudge(box.w / box.h), 0.13, pv.k) : 0.13 * pv.k)); else camera.setViewOffset(W, H, -shift, squat() ? H * 0.17 * e : 0, W, H);   /* on its side, a phone has the chapter bar where the cabin stands */
       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 
-      /* the desk grows out of the monitor's screen, and drops away at the end */
-      const g = sm(0.36, 0.7, a), drop = sm(0.06, 0.64, e), wantTop = mix(tops[0], tops[1], w);
-      const dh = H - tops[1];
+      /* the desk slides up from below as the camera lifts, and leaves the same way at the end */
+      const g = sm(RISE[0], RISE[1], a), drop = sm(0.06, 0.64, e), wantTop = mix(tops[0], tops[1], w);
+      const deskY = mix(H + 40, wantTop, g) + drop * (H - tops[1] + 40);
       const on = g > 0 && drop < 1;
       if (on !== deskOn) { deskOn = on; deskEl.style.visibility = on ? "visible" : "hidden"; }
-      if (on) {
-        const m = project(MON_MID), px = (H / (2 * Math.tan((fov * Math.PI) / 360))) / Math.max(0.6, camPos.distanceTo(MON_MID)), sw = Math.min(W, px * 0.8);
-        const s = mix(sw / W, 1, g), x = mix(m.x - sw / 2, 0, g), y = mix(m.y - (px * 0.46) / 2, wantTop, g) + drop * (dh + 40);
-        deskEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${s.toFixed(4)}, ${mix((px * 0.46) / Math.max(1, dh), 1, g).toFixed(4)})`;
-        deskEl.style.opacity = sm(0, 0.12, g).toFixed(3);
-      }
+      if (on) put(deskEl, "transform", `translate3d(0, ${deskY.toFixed(1)}px, 0)`);
       desk.update(q, dt, !desk.inspecting);
       const asleep = !(a > 0.9 && e < 0.1); if (asleep !== deskAsleep) deskEl.inert = deskAsleep = asleep;
-      inboxAt.x = inboxAt.left; inboxAt.y = wantTop + inboxAt.top;
+      inboxAt.x = inboxAt.left; inboxAt.y = deskY + inboxAt.top;
       aim(a); stepFlights(dt, a, e);
 
       const yay = sm(0.62, 0.74, e);
@@ -769,17 +764,14 @@ import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
 
       caps.forEach((el, i) => block(el, i));
       fade(copyEl, near(4)); fade(leadEl, near(0)); put(leadEl, "transform", `translate3d(0, ${(-q * DRIFT).toFixed(1)}px, 0)`);
-      /* the cabin's dark window passes right behind the title on the way in, so the title steps aside for it */
-      const clear = Math.max(1 - sm(0.15, 0.25, q), sm(0.57, 0.66, q)).toFixed(3);
-      for (const el of titleEls) put(el, "opacity", clear);
-      put(tagEl, "opacity", Math.max(1 - sm(0.15, 0.25, q), near(4)).toFixed(3));
+      put(tagEl, "opacity", Math.max(near(0), near(4)).toFixed(3));
       if (q > 3.5 !== endState) { endState = q > 3.5; section.classList.toggle("tb-end", endState); copyEl.inert = !endState; }
 
       const vw = box ? cw : W, vh = box ? ch : H;
       window.__gfx.fit(renderer, vw, vh);
-      /* once the desk is up it hides everything below its top edge, so only the strip above it is drawn */
-      const strip = !box && g === 1 && drop === 0;
-      if (strip) renderer.setScissor(0, vh - wantTop - 4, vw, wantTop + 4);
+      /* the desk hides everything below its top edge, so only what shows above it is drawn */
+      const strip = !box && on && deskY < H;
+      if (strip) renderer.setScissor(0, vh - deskY - 4, vw, deskY + 4);
       renderer.setScissorTest(strip);
       renderer.render(scene, camera);
     }
