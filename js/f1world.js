@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import "./ink.js?v=2612261155";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { measure, predict, curve, handles, resample } from "./f1measure.js?v=2612260040";
 

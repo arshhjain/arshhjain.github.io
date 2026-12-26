@@ -1,6 +1,7 @@
 /* DWG 005, CAD models: one scene, one blade. Scrolling draws the speaker, takes it apart and cuts it in half, then moves
    along the bench to the devkit, where the visitor tries to pack the box before seeing how it was solved. */
 import * as THREE from "three";
+import "./ink.js?v=2612261155";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
@@ -68,8 +69,10 @@ const CAP = 460, capGeo = new THREE.PlaneGeometry(CAP, CAP);
 const LED = new THREE.Color("#ffb45e").multiplyScalar(1.4);
 function patch(mat, use, cut, solid) {
   if (cut) mat.defines = { ...mat.defines, CUT: "" };
-  mat.customProgramCacheKey = () => (solid ? "cad-solid" : "cad") + (cut ? "-cut" : "");
+  const ink = mat.isLineBasicMaterial ? mat.onBeforeCompile : null;   /* the line weight from js/ink.js */
+  mat.customProgramCacheKey = () => (solid ? "cad-solid" : ink ? "cad-ink" : "cad") + (cut ? "-cut" : "");
   mat.onBeforeCompile = (sh) => {
+    if (ink) ink(sh);
     Object.assign(sh.uniforms, use);
     const v = [], f = [];
     if (cut) {

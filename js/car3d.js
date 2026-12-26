@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import "./ink.js?v=2612261155";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
@@ -415,6 +416,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
   bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace(/vec4 texel = texture2D\( tDiffuse, vUv \);/, "vec4 texel = texture2D( tDiffuse, vUv ); if ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 ); texel = min( texel, vec4( 24.0 ) );");
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  /* the cabin is always drawn into the same buffer, so only that one needs smooth edges */
+  composer.passes[2].needsSwap = false;
 
   let baseFov = 76, holdFov = 1;
   let cw = 0, ch = 0;   /* the canvas's size on the page */
@@ -431,7 +434,11 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
   function fitBuffers(w, h) {
     if (!w || !h) return false;
     const changed = window.__gfx.fit(renderer, w, h, 0.6);
-    if (changed) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
+    if (changed) {
+      const samples = window.__gfx.level < 2 ? 4 : 0, into = composer.renderTarget2;
+      if (into.samples !== samples) { into.dispose(); into.samples = samples; }
+      composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h);
+    }
     bloom.enabled = window.__gfx.level < 2;
     return changed;
   }
@@ -941,9 +948,9 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
     const out = composer.passes[2];
     out._outputColorSpace = renderer.outputColorSpace; out._toneMapping = renderer.toneMapping; out.material.defines = { SRGB_TRANSFER: "", ACES_FILMIC_TONE_MAPPING: "" };
     await breathe();
-    const jobs = [ahead(scene, camera, composer.renderTarget1)];
+    const jobs = [ahead(scene, camera, composer.renderTarget2)];
     await breathe();
-    jobs.push(ahead(quads([bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]), eye, composer.renderTarget1));
+    jobs.push(ahead(quads([bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]), eye, composer.renderTarget2));
     await breathe();
     jobs.push(ahead(quads([out.material]), eye, null));
     await Promise.all(jobs);

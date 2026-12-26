@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import "./ink.js?v=2612261155";
 import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
 
 /* DWG 002: Turbine blade triage. The world outside the window; the desk itself is js/triage.js.
@@ -45,7 +46,8 @@ import { createDesk, css as put, fade } from "./triage.js?v=2612260040";
     /* Everything that never moves is poured into four buffers, one per kind of paint, and drawn in four calls: shaded faces,
        flat faces, ink lines and faint lines. Colour, and the strength of the faint lines, ride on the vertices. */
     const TREE = new THREE.Color("#cfcab8"), HILL = new THREE.Color("#d9d5c6"), ROAD = new THREE.Color("#ddd9cb");
-    const shadeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    /* faces sit a hair behind the ink lines on their edges, or the lines break up into dashes */
+    const shadeMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     const flatMat = new THREE.MeshBasicMaterial({ vertexColors: true });
     const lineMat = new THREE.LineBasicMaterial({ color: INK });
     const accentMat = new THREE.MeshBasicMaterial({ color: ACCENT });

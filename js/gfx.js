@@ -9,12 +9,16 @@
 
   const touch = window.matchMedia("(pointer: coarse)").matches;
   /* how many million pixels a full window may take, and what is left of that at each level */
-  const FULL = touch ? 1.6 : 4.2, LEVELS = [1, 0.7, 0.5, 0.36], WINDOW = 1000, KEY = "gfx-level";
+  const FULL = touch ? 1.6 : 4.2, LEVELS = touch ? [1, 0.7, 0.5, 0.36] : [1, 0.55, 0.36], WINDOW = 1000, KEY = "gfx-level";
+  /* Thin ink lines look stepped on a screen with one pixel per CSS pixel, even with multisampling. There the scenes draw up
+     to two and the browser scales the picture down, inside the same budget. Touch screens and small memories draw no extra. */
+  const DENSE = touch || navigator.deviceMemory < 8 ? 1 : 2;
   const read = () => { try { return Math.min(LEVELS.length - 1, Math.max(0, parseInt(sessionStorage.getItem(KEY), 10) || 0)); } catch (e) { return 0; } };
   const save = (n) => { try { sessionStorage.setItem(KEY, String(n)); } catch (e) { /* private window */ } };
 
   const g = {
     touch,
+    dense: DENSE,    /* the fewest pixels per CSS pixel to aim for */
     level: read(),
     v: 1,            /* goes up whenever the level changes */
     hold: false,     /* no changes while a project is opening or closing */
@@ -23,7 +27,7 @@
     w: 0, h: 0, r: 1 /* the last picture drawn, for the readout */
   };
   const sizes = new WeakMap();
-  g.ratio = (w, h, share = 1) => Math.min(window.devicePixelRatio || 1, 2, Math.max(0.6, Math.sqrt((FULL * share * LEVELS[g.level] * 1e6) / Math.max(1, w * h))));
+  g.ratio = (w, h, share = 1) => Math.min(2, Math.max(window.devicePixelRatio || 1, DENSE), Math.max(0.6, Math.sqrt((FULL * share * LEVELS[g.level] * 1e6) / Math.max(1, w * h))));
   /* true when the drawing buffer was rebuilt, for scenes with extra buffers of their own */
   g.fit = (renderer, w, h, share = 1) => {
     g.drawn++;

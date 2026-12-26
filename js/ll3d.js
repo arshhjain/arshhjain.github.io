@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import "./ink.js?v=2612261155";
 
 /* DWG 001: LectureLens, followed through one deck.
    0 a crowd of students, and one of them holding one lecture · 1 the deck opens and every slide gives up its topic ·

@@ -80,7 +80,7 @@ export class Room {
     return q.n * (0.3 + 0.7 * Math.max(0, c)) / (d2 + 0.012) * 0.00115;
   }
   frame() {
-    const c = this.cv, dpr = Math.min(devicePixelRatio || 1, window.__gfx.touch ? 1.5 : 2), w = c.clientWidth, h = c.clientHeight;
+    const c = this.cv, G = window.__gfx, dpr = Math.min(Math.max(devicePixelRatio || 1, G.level ? 1 : G.dense), G.touch ? 1.5 : 2), w = c.clientWidth, h = c.clientHeight;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     this.dpr = dpr; this.W = w; this.H = h;
     const v = this.view, yaw = 0.62 * v, pitch = Math.PI / 2 + (0.66 - Math.PI / 2) * v;
