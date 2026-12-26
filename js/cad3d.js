@@ -98,17 +98,27 @@ const counter = (side, op, use) => patch(new THREE.MeshBasicMaterial({ side, col
 
 /* ---------- models ---------- */
 const DX = 680;   /* the devkit sits this far along the bench */
+/* apart: how each part comes out, as moves of [from, to, x, y, z]: which stretch of "taken apart" (0 to 1) it takes and how
+   many mm it goes. The shell always opens first, and what was inside only moves once it is clear of the walls. */
 const SPEC = {
   speaker: {
     file: "assets/models/speaker.bin", x: 0,
     mine: ["Grilles", "Face plate", "Volume knob", "Power button", "Enclosure"],
-    apart: { "Grilles": [0, 0, 178], "Face plate": [0, 0, 122], "Volume knob": [0, 34, 168], "Power button": [0, 34, 168], "Tweeter": [0, 0, 62], "Woofer": [0, 0, 62], "Control board": [0, 52, 60], "Battery": [0, 0, 6], "Amp board": [0, 0, -42], "Enclosure": [0, 0, -128], "Wiring": [0, 0, 0] }
+    apart: {
+      "Grilles": [[0, 0.34, 0, 0, 178]], "Power button": [[0.02, 0.4, 0, 34, 168]], "Volume knob": [[0.02, 0.4, 0, 34, 168]], "Face plate": [[0.06, 0.44, 0, 0, 122]], "Enclosure": [[0.06, 0.46, 0, 0, -128]],
+      "Woofer": [[0.42, 0.76, 0, 0, 62]], "Tweeter": [[0.46, 0.8, 0, 0, 62]], "Control board": [[0.5, 0.84, 0, 0, 60], [0.6, 0.96, 0, 52, 0]], "Amp board": [[0.56, 0.92, 0, 0, -42]], "Battery": [[0.62, 1, 0, 0, 6]]
+    }
   },
   devkit: {
     file: "assets/models/devkit.bin", x: DX,
     mine: ["Top cover", "Mount plate", "Bottom cover"],
     say: { "iPhone 17 Pro Max": "Phone", "Jetson dev kit": "Jetson dev kit", "Intel D415 depth camera": "Depth camera", "XT60 → USB 5 V": "5 V converter", "LiPo pack": "LiPo battery" },
-    apart: { "Top cover": [0, 128, 0], "Jetson dev kit": [0, 62, 24], "LiPo pack": [0, 62, -34], "XT60 → USB 5 V": [0, 40, -8], "Mount plate": [0, 0, 0], "Intel D415 depth camera": [-62, -56, 0], "iPhone 17 Pro Max": [30, -56, 0], "Bottom cover": [0, -112, 0], "Threaded insert": [0, -112, 0] }
+    apart: {
+      "Top cover": [[0, 0.42, 0, 128, 0]], "Bottom cover": [[0.04, 0.44, 0, -112, 0]], "Threaded insert": [[0.04, 0.44, 0, -112, 0]],
+      "LiPo pack": [[0.42, 0.78, 0, 62, 0], [0.62, 0.92, 0, 0, -34]], "Jetson dev kit": [[0.46, 0.82, 0, 62, 0], [0.66, 0.96, 0, 0, 24]], "XT60 → USB 5 V": [[0.5, 0.86, 0, 40, 0], [0.7, 1, 0, 0, -8]],
+      /* the camera looks out through the wall, so it draws back before the base drops away */
+      "Intel D415 depth camera": [[0, 0.05, 4, 0, 0], [0.46, 0.78, 0, -56, 0], [0.7, 0.98, -66, 0, 0]], "iPhone 17 Pro Max": [[0.5, 0.82, 0, -56, 0], [0.74, 1, 30, 0, 0]]
+    }
   }
 };
 /* the packing puzzle, in mm. Sizes are the real parts lying flat, cables left out. spot = where each waits on the bench, r = quarter turns */
@@ -122,8 +132,6 @@ const PACK = {
 };
 /* order and timing (0…1 of the move) in which the box goes together */
 const BUILD = { "Bottom cover": [0, 0.2], "Threaded insert": [0, 0.2], "iPhone 17 Pro Max": [0.12, 0.42], "Intel D415 depth camera": [0.2, 0.48], "Mount plate": [0.38, 0.55], "LiPo pack": [0.5, 0.76], "XT60 → USB 5 V": [0.56, 0.8], "Jetson dev kit": [0.62, 0.86], "Top cover": [0.8, 1] };
-/* parts that sit inside the base rise clear of its walls before they move out sideways */
-const ASIDE = { "Intel D415 depth camera": 1, "iPhone 17 Pro Max": 1 };
 const HIDE = { "Bottom cover": [0, -6, 0], "Threaded insert": [0, -6, 0], "Mount plate": [0, 190, 0], "Top cover": [0, 230, 0] };
 
 const models = {};
@@ -167,7 +175,7 @@ async function prepare(id, buf) {
   for (const [n, q] of list.entries()) {
     const mine = cfg.mine.includes(q.id), wrap = new THREE.Group(), base = new THREE.Vector3(...q.b), use = { uPlane, uFill: { value: 1 }, uRun: { value: 1 }, uPaper: { value: PAPER }, uLed: { value: LED } };
     wrap.position.copy(base); home.add(wrap);
-    const part = { id: q.id, name: (cfg.say && cfg.say[q.id]) || (q.id === "Grilles" ? "Grille" : q.id), mine, wrap, base, box: q.box, mid: q.box.getCenter(new THREE.Vector3()).sub(base), off: new THREE.Vector3(...(cfg.apart[q.id] || [0, 0, 0])), pk: PACK[q.id], n, use, wires: q.id === "Wiring", looks: [], skins: [] };
+    const part = { id: q.id, name: (cfg.say && cfg.say[q.id]) || (q.id === "Grilles" ? "Grille" : q.id), mine, wrap, base, box: q.box, mid: q.box.getCenter(new THREE.Vector3()).sub(base), moves: cfg.apart[q.id] || [], off: new THREE.Vector3(), pk: PACK[q.id], n, use, wires: q.id === "Wiring", looks: [], skins: [] };
     const show = (o, mats) => { wrap.add(o); part.looks.push([o, mats]); return o; };
     const solid = pair(() => { const m = new THREE.MeshStandardMaterial({ side: part.wires ? THREE.DoubleSide : THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }); m.userData.runs = part.wires; return m; }, use, true);
     if (part.wires) solid.forEach((m, i) => { m.customProgramCacheKey = () => "cad-wires" + (i ? "-cut" : ""); });
@@ -194,7 +202,7 @@ async function prepare(id, buf) {
   sheet.renderOrder = rim.renderOrder = 90; knife.add(sheet, rim); knife.visible = false;
   await warm(home, caps, knife, parts, !!pv || id === "speaker");
   scene.add(home, caps, knife);
-  return (models[id] = { id, cfg, home, parts, plane, caps, box, size, shadow, knife, sheet, rim, by: Object.fromEntries(parts.map((p) => [p.id, p])) });
+  return (models[id] = { id, cfg, home, parts, plane, caps, box, now: box.clone(), size, shadow, knife, sheet, rim, by: Object.fromEntries(parts.map((p) => [p.id, p])) });
 }
 
 /* Everything a model will ever need is compiled before it is first drawn, a few materials at a time. While nothing is on
@@ -291,8 +299,8 @@ const holdTurn = () => (turned.at < 0 ? 0 : 1 - smooth(0.12, 0.6, Math.abs(q - t
 const AXES = { side: [new THREE.Vector3(-1, 0, 0), "x"], front: [new THREE.Vector3(0, 0, -1), "z"], top: [new THREE.Vector3(0, -1, 0), "y"] };
 const REST = 0.36;   /* the blade is left standing in the model until someone takes it */
 const play = {
-  model: "devkit", axis: "front", cut: REST, ex: 0, c: 0, e: 0, m: 0, touched: false,
-  reset() { play.axis = "front"; play.cut = REST; play.ex = 0; play.touched = false; blade.value = REST * 100; apart.value = 0; paintPlay(); }
+  model: "devkit", axis: "front", cut: REST, ex: 0, c: 0, e: 0, m: 0, touched: false, set: false,
+  reset() { play.axis = "front"; play.cut = REST; play.ex = 0; play.touched = play.set = false; blade.value = REST * 100; apart.value = 0; paintPlay(); }
 };
 function paintPlay() {
   section.querySelectorAll("[data-model]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.model === play.model)));
@@ -302,24 +310,25 @@ section.querySelectorAll("[data-model]").forEach((b) => b.addEventListener("clic
   if (play.model === b.dataset.model) return;
   turned.back = true; play.model = b.dataset.model; play.reset();
 }));
-section.querySelectorAll("[data-axis]").forEach((b) => b.addEventListener("click", () => { play.touched = true; play.axis = b.dataset.axis; play.c = 0; if (!play.cut) { play.cut = 0.5; blade.value = 50; } paintPlay(); }));
-blade.addEventListener("input", () => { play.touched = true; play.cut = blade.value / 100; });
-apart.addEventListener("input", () => { play.touched = true; play.ex = apart.value / 100; });
+section.querySelectorAll("[data-axis]").forEach((b) => b.addEventListener("click", () => { play.touched = play.set = true; play.axis = b.dataset.axis; play.c = 0; if (!play.cut) { play.cut = 0.5; blade.value = 50; } paintPlay(); }));
+blade.addEventListener("input", () => { play.touched = play.set = true; play.cut = blade.value / 100; });
+/* nobody has cut yet: the blade steps out of the way, so every part comes out whole */
+apart.addEventListener("input", () => { play.touched = true; if (!play.set) { play.cut = 0; blade.value = 0; } play.ex = apart.value / 100; });
 /* the blade carries a handle, so it can be pulled through the model where it stands */
 let pull = null;
 /* where the handle would stand on the screen with the blade at c, from the front of the model (0) to the back (1) */
 const standAt = (c) => {
-  const m = models[play.model], q = AXES[play.axis][1], pos = (k) => mix(m.box.max[q] + 2, m.box.min[q] - 1, k);
+  const m = models[play.model], q = AXES[play.axis][1], pos = (k) => bladeAt(m, play.axis, k);
   m.knife.updateMatrixWorld(true); m.knife.localToWorld(v1.set(play.axis === "front" ? -0.5 : 0.5, 0.5, 0)); v1[q] += pos(c) - pos(play.c);
   return px(v1, W, H);
 };
-grip.addEventListener("pointerdown", (e) => { if (e.button) return; e.preventDefault(); play.touched = true; const [hx, hy] = standAt(play.c); pull = { dx: hx - e.clientX, dy: hy - e.clientY }; grip.setPointerCapture(e.pointerId); });
+grip.addEventListener("pointerdown", (e) => { if (e.button) return; e.preventDefault(); play.touched = play.set = true; const [hx, hy] = standAt(play.c); pull = { dx: hx - e.clientX, dy: hy - e.clientY }; grip.setPointerCapture(e.pointerId); });
 grip.addEventListener("pointermove", (e) => {
   if (!pull) return;
   /* the blade goes to the place on its path that is nearest to the pointer */
   const x = e.clientX + pull.dx, y = e.clientY + pull.dy, off = (c) => { const [a, b] = standAt(c); return Math.hypot(a - x, b - y); };
-  let best = 0.02, d = 1e9; for (let c = 0.02; c <= 0.98; c += 0.04) { const k = off(c); if (k < d) { d = k; best = c; } }
-  for (let step = 0.02; step > 0.001; step /= 2) for (const c of [best - step, best + step]) if (c >= 0.02 && c <= 0.98) { const k = off(c); if (k < d) { d = k; best = c; } }
+  let best = 0, d = 1e9; for (let c = 0; c <= 1; c += 0.04) { const k = off(c); if (k < d) { d = k; best = c; } }
+  for (let step = 0.02; step > 0.001; step /= 2) for (const c of [best - step, best + step]) if (c >= 0 && c <= 1) { const k = off(c); if (k < d) { d = k; best = c; } }
   play.cut = best; blade.value = Math.round(best * 100);
 });
 for (const n of ["pointerup", "pointercancel"]) grip.addEventListener(n, () => { pull = null; });
@@ -579,33 +588,43 @@ function drawCall(W, H, dt) {
 }
 
 /* ---------- posing ---------- */
-const stagger = (e, i, n, gap = 0.045) => { const w = 1 - gap * (n - 1); return clamp((e - i * gap) / w, 0, 1); };
-function setCut(m, axis, pos, act, see) {
-  const [n, q] = AXES[axis], live = act && pos < m.box.max[q] + 1;
+/* where every part is at ex (0 together, 1 taken apart), and the box around them all: the blade runs from one end of it to the other */
+const settle = (u) => 1 + 2.2 * (u - 1) ** 3 + 1.2 * (u - 1) ** 2;   /* a little past the mark and back, for the home preview */
+function spread(m, ex, snap) {
+  m.now.makeEmpty();
+  for (const p of m.parts) {
+    p.off.set(0, 0, 0);
+    for (const [a, b, x, y, z] of p.moves) { const u = win(a, b, ex), e = snap && u > 0 ? settle(u) : smooth(0, 1, u); p.off.x += x * e; p.off.y += y * e; p.off.z += z * e; }
+    if (!p.wires) { m.now.expandByPoint(v1.copy(p.box.min).add(p.off)); m.now.expandByPoint(v1.copy(p.box.max).add(p.off)); }
+  }
+}
+/* the blade's place at c: 0 stands just in front of everything, 1 leaves the last few mm */
+const bladeAt = (m, axis, c) => { const q = AXES[axis][1]; return mix(m.now.max[q] + 2, m.now.min[q] + 4, c); };
+function setCut(m, axis, pos, act, parked) {
+  const [n, q] = AXES[axis], live = act && pos < m.now.max[q] + 1;
   m.at = act ? pos + (q === "x" ? m.cfg.x : 0) : 1e5; m.plane.set(n.x, n.y, n.z, m.at);
   m.parts.forEach((p) => {
     /* a part on the near side of the blade is gone, one on the far side is whole, and only one it runs through is cut */
-    let on = live && see && p.wrap.visible;
+    let on = live && p.wrap.visible;
     if (on) { const c = p.wrap.position[q] - p.base[q]; on = pos < p.box.max[q] + c + 0.5; if (pos < p.box.min[q] + c - 0.5) { on = false; p.gone = true; } }
     if (p.gone) { p.gone = false; p.wrap.visible = false; }
     if (p.cut !== on) { p.cut = on; for (const [o, mats] of p.looks) o.material = mats[+on]; }
     if (!p.face) return;
     p.count[0].visible = p.count[1].visible = p.face.visible = on;
-    if (on) { p.face.position.set(m.cfg.x, m.size.y / 2, 0); p.face.position[q] = pos + (q === "x" ? m.cfg.x : 0); p.face.quaternion.setFromUnitVectors(v1.set(0, 0, 1), v2.copy(n).negate()); }
+    if (on) { p.face.position.set(m.cfg.x + p.off.x, m.size.y / 2 + p.off.y, p.off.z); p.face.position[q] = pos + (q === "x" ? m.cfg.x : 0); p.face.quaternion.setFromUnitVectors(v1.set(0, 0, 1), v2.copy(n).negate()); }
   });
-  m.knife.visible = live && see;
+  m.knife.visible = live || parked;
   if (m.knife.visible) {
-    m.box.getCenter(v1); m.knife.position.set(m.cfg.x + v1.x, v1.y, v1.z); m.knife.position[q] = pos + (q === "x" ? m.cfg.x : 0) + 0.3;
+    m.now.getCenter(v1); m.knife.position.set(m.cfg.x + v1.x, v1.y, v1.z); m.knife.position[q] = pos + (q === "x" ? m.cfg.x : 0) + 0.3;
     m.knife.quaternion.setFromUnitVectors(v1.set(0, 0, 1), v2.copy(n).negate());
-    const s = m.size; m.knife.scale.set((q === "x" ? s.z : s.x) + 26, (q === "y" ? s.z : s.y) + 26, 1);
+    const s = m.now.getSize(v2); m.knife.scale.set((q === "x" ? s.z : s.x) + 26, (q === "y" ? s.z : s.y) + 26, 1);
   }
 }
-function pose(m, fill, ex, hot, hotU) {
-  const n = m.parts.length;
-  m.parts.forEach((p, i) => {
-    const e = spring(stagger(ex, p.id === "Threaded insert" ? m.parts.findIndex((o) => o.id === "Bottom cover") : i, n) * 1.6);
-    p.wrap.position.copy(p.base).addScaledVector(p.off, e); if (p.id in ASIDE) p.wrap.position.x = p.base.x + p.off.x * Math.max(0, e - 0.45) / 0.55; p.wrap.rotation.set(0, 0, 0); p.wrap.scale.setScalar(1); p.wrap.visible = p.mine || m.id !== "speaker" || fill > 0.02;
-    if (p.wires) { const g = 1 - clamp(ex * 9, 0, 1); p.wrap.visible = g > 0 && fill > 0.02; p.use.uRun.value = g; }
+function pose(m, fill, ex, hot, hotU, snap) {
+  spread(m, ex, snap);
+  m.parts.forEach((p) => {
+    p.wrap.position.copy(p.base).add(p.off); p.wrap.rotation.set(0, 0, 0); p.wrap.scale.setScalar(1); p.wrap.visible = p.mine || m.id !== "speaker" || fill > 0.02;
+    if (p.wires) { const g = 1 - win(0.06, 0.4, ex); p.wrap.visible = g > 0 && fill > 0.02; p.use.uRun.value = g; }
     const glow = p.id === hot ? hotU : 0;
     if (p.fill === fill && p.glow === glow) return;
     p.fill = fill; p.glow = glow; p.use.uFill.value = fill;
@@ -673,11 +692,12 @@ function frame(t) {
   let sEx = now.ex, dEx = 0, fill = now.fill, hot = null;
   const s = models.speaker, d = models.devkit;
 
+  const parked = !k && q > N - 1.12 && settled() ? play.model : "";   /* at rest in front of the model the blade still shows, ready to be pulled */
   let sCut = now.cs, sAxis = "side", dCut = now.cd, dAxis = "front", sAct = now.cs < OUT - 1, dAct = now.cd < OUT - 1;
   if (q > N - 2 && !k) {
-    const m = models[play.model], q = AXES[play.axis][1], act = play.c > 0.004, pos = m ? mix(m.box.max[q] + 2, m.box.min[q] - 1, play.c) : 0;
-    if (play.model === "speaker") { sEx = play.e; if (act) { sAct = true; sAxis = play.axis; sCut = pos; } cam.hw *= 1 + play.e * 1.15; cam.hh *= 1 + play.e * 0.25; cam.z += 30 * play.e; }
-    else { dEx = play.e; if (act) { dAct = true; dAxis = play.axis; dCut = pos; } cam.hh *= 1 + play.e * 0.85; cam.hw *= 1 + play.e * 0.3; }
+    const m = models[play.model], act = play.c > 0.004, wide = smooth(0, 0.44, play.e); if (m) spread(m, play.e); const pos = m ? bladeAt(m, play.axis, play.c) : 0;
+    if (play.model === "speaker") { sEx = play.e; sAct = act; sAxis = play.axis; sCut = pos; cam.hw *= 1 + wide * 1.15; cam.hh *= 1 + wide * 0.25; cam.z += 30 * wide; }
+    else { dEx = play.e; if (act || q > N - 1.2) { dAct = act; dAxis = play.axis; dCut = pos; } cam.hh *= 1 + wide * 1.05; cam.hw *= 1 + wide * 0.3; cam.y += 6 * wide; }
   }
   if (k > 0) {
     stepPreview(dt);
@@ -697,12 +717,12 @@ function frame(t) {
   /* the model that is out of the shot rests */
   const seeS = Math.abs(cam.x) < 640, seeD = !!d && Math.abs(cam.x - DX) < 640;
   s.home.visible = s.caps.visible = seeS; s.knife.visible = false;
-  if (seeS) { pose(s, fill, sEx, hot, hot ? call.u : 0); setCut(s, sAxis, sCut, sAct, true); s.shadow.material.opacity = (0.35 + 0.65 * fill) * (1 - sEx * 0.75); }
+  if (seeS) { pose(s, fill, sEx, hot, hot ? call.u : 0, k > 0); setCut(s, sAxis, sCut, sAct, parked === "speaker"); s.shadow.material.opacity = (0.35 + 0.65 * fill) * (1 - sEx * 0.75); }
   if (d) {
     d.home.visible = d.caps.visible = seeD; d.knife.visible = false; tray.visible = false;
-    if (seeD) { pose(d, 1, dEx, hot, hot ? call.u : 0); poseKit(d, k > 0 ? 1 : now.place, dt); setCut(d, dAxis, dCut, dAct, true); if (dEx) d.shadow.material.opacity *= 1 - dEx; }
+    if (seeD) { pose(d, 1, dEx, hot, hot ? call.u : 0, k > 0); poseKit(d, k > 0 ? 1 : now.place, dt); setCut(d, dAxis, dCut, dAct, parked === "devkit"); if (dEx) d.shadow.material.opacity *= 1 - dEx; }
   }
-  for (const m of [s, d]) if (m && m.knife.visible) { const v = clamp(Math.abs((m.was === undefined ? 0 : m.was) - m.at) / Math.max(dt, 0.004) / 60, 0, 1); m.heat = Math.max(v, (m.heat || 0) - dt * 6); m.was = m.at; m.sheet.material.opacity = 0.05 + 0.16 * m.heat; m.rim.material.opacity = 0.35 + 0.65 * m.heat; }
+  for (const m of [s, d]) if (m && m.knife.visible) { const v = clamp(Math.abs((m.was === undefined ? 0 : m.was) - m.at) / Math.max(dt, 0.004) / 60, 0, 1); m.heat = Math.max(v, (m.heat || 0) - dt * 6); m.was = m.at; m.sheet.material.opacity = m.at < 1e4 ? 0.05 + 0.16 * m.heat : 0; m.rim.material.opacity = 0.35 + 0.65 * m.heat; }
 
   /* camera: far enough back that hw × hh mm fit the region, whatever its shape */
   const tan = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), asp = box.w / box.h, inset = box.w < 700 ? cam.pad : 1;
@@ -713,7 +733,7 @@ function frame(t) {
   camera.position.set(cam.x + dist * cp * Math.sin(cam.yaw), cam.y + dist * Math.sin(clamp(cam.pitch, -1.3, 1.45)), cam.z + dist * cp * Math.cos(cam.yaw));
   camera.lookAt(cam.x, cam.y, cam.z); camera.updateMatrixWorld();
   /* nothing moved since the last frame: leave the picture as it is */
-  let sig = `${W},${H},${gfx.v},${fill},${sEx},${dEx},${sCut},${sAxis},${dCut},${dAxis},${now.place},${now.tray},${hot},${hot ? call.u : 0},${!!d}`;
+  let sig = `${W},${H},${gfx.v},${fill},${sEx},${dEx},${sCut},${sAxis},${dCut},${dAxis},${now.place},${now.tray},${parked},${hot},${hot ? call.u : 0},${!!d}`;
   for (const q in cam) sig += "," + cam[q].toFixed(4);
   for (const q of ["x", "y", "w", "h"]) sig += "," + box[q].toFixed(1);
   for (const m of [s, d]) if (m && m.knife.visible) sig += "," + m.heat.toFixed(2);
