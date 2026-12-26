@@ -23,7 +23,7 @@
     startAt: 0,      /* scroll progress the page opens at */
     reduce
   };
-  let from = 1, to = 1, t0 = 0, dur = 1, last = 0, waiting = [], isReady = false, chromeAt = 0, done = null;
+  let from = 1, to = 1, t0 = 0, dur = 1, last = 0, waiting = [], isReady = false, chromeAt = 0, done = null, watch = 0;
   const scrollStart = () => {
     const pin = document.querySelector(".project .pin");
     if (!pin) return;
@@ -51,8 +51,17 @@
     return new Promise((r) => {
       if (done) { const f = done; done = null; f(); }   /* a newer move replaces the old one; nobody is left waiting */
       done = r; from = pv.k; to = target; t0 = performance.now(); dur = Math.max(1, ms); chromeAt = chrome;
-      if (from === to) { done = null; r(); }
+      if (from === to) { done = null; r(); return; }
+      clearTimeout(watch); watch = setTimeout(rescue, dur + 300);
     });
+  }
+  /* A scene scrolled out of view stops drawing, and a move that isn't drawn never ends: the home page would wait on it for
+     good. If the frames have stopped, finish the move here. */
+  function rescue() {
+    if (from === to) return;
+    if (performance.now() - last < 500) { watch = setTimeout(rescue, 300); return; }
+    from = pv.k = to; if (to === 0) root.classList.remove("pv");
+    if (done) { const f = done; done = null; f(); }
   }
   pv.open = (instant) => {
     pv.on = true; scrollStart();
