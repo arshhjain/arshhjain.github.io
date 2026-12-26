@@ -337,11 +337,11 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
     const n = Math.max(24, idx.length * 2), at = [], dir = [], side = [], led = [], index = [];
     for (let i = 0; i <= n; i++) {
       const p = curve.getPointAt(i / n), t = curve.getTangentAt(i / n), fade = ends ? 1 - smooth(ends * 0.3, ends, Math.abs(i / n * 2 - 1)) : 1;
-      for (const q of [-1, 1]) { at.push(p.x, p.y, p.z); dir.push(t.x, t.y, t.z); side.push(q, radius); led.push((idx[0] + 0.5 + i / n * (idx.length - 1)) / 197, fade); }
+      for (const q of [-1, 1]) { at.push(p.x, p.y, p.z); dir.push(t.x, t.y, t.z); side.push(q, radius); led.push((idx[0] + 0.5 + i / n * (idx.length - 1)) / 197, fade, smooth(0, 0.16, Math.min(i, n - i) / n)); }
       if (i < n) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
     }
     const geo = new THREE.BufferGeometry().setIndex(index);
-    for (const [k, v, w] of [["position", at, 3], ["dir", dir, 3], ["side", side, 2], ["led", led, 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, w));
+    for (const [k, v, w] of [["position", at, 3], ["dir", dir, 3], ["side", side, 2], ["led", led, 3]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, w));
     zones.push({ geo, idx, curve });
   }
   const range = (a, b) => Array.from({ length: b - a }, (_, i) => a + i);
@@ -371,28 +371,43 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
      even a sliver of one fills its pixel. Each fades out across its own edge instead, and never gets thinner than a pixel.
      They sit in seams, so their depth is taken a little nearer, or the dash would cut them into steps. */
   const glow = { strip: { value: stripTex }, gain: { value: 1 }, rows: { value: 1 } };
-  const lines = new THREE.Mesh(mergeGeometries(zones.map((z) => z.geo)), new THREE.ShaderMaterial({
+  const ribbon = (halo) => new THREE.ShaderMaterial({
     uniforms: glow, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    defines: halo ? { HALO: "" } : {}, blending: halo ? THREE.AdditiveBlending : THREE.NormalBlending,
     vertexShader: `
-      attribute vec3 dir; attribute vec2 side; attribute vec2 led; uniform float rows; varying vec2 vLed; varying float vOff, vHalf;
+      attribute vec3 dir; attribute vec2 side; attribute vec3 led; uniform float rows; varying vec3 vLed; varying float vOff, vHalf;
       void main() {
         vec4 c = modelViewMatrix * vec4(position, 1.0);
         vec3 t = (modelViewMatrix * vec4(dir, 0.0)).xyz, across = cross(t, c.xyz);
         float px = 2.0 * max(-c.z, 0.02) / (projectionMatrix[1][1] * rows), wide = max(side.y, 0.85 * px);
+        float reach = wide + px, lift = side.y + 0.002;
         vLed = led; vHalf = wide / px; vOff = side.x * (vHalf + 1.0);
-        c.xyz += across / max(length(across), 1e-5) * side.x * (wide + px);
+        #ifdef HALO
+          reach = 0.018 + 9.0 * side.y + 5.0 * px; lift = 0.03; vOff = side.x;
+        #endif
+        c.xyz += across / max(length(across), 1e-5) * side.x * reach;
         gl_Position = projectionMatrix * c;
-        vec4 near = projectionMatrix * vec4(c.xyz * (1.0 - min(0.5, (side.y + 0.002) / length(c.xyz))), 1.0);
+        vec4 near = projectionMatrix * vec4(c.xyz * (1.0 - min(0.5, lift / length(c.xyz))), 1.0);
         gl_Position.z = near.z / near.w * gl_Position.w;
       }`,
     fragmentShader: `
-      uniform sampler2D strip; uniform float gain; varying vec2 vLed; varying float vOff, vHalf;
+      uniform sampler2D strip; uniform float gain; varying vec3 vLed; varying float vOff, vHalf;
       void main() {
-        float a = clamp((vHalf + 1.0 - abs(vOff)) * 0.5, 0.0, 1.0);
-        gl_FragColor = vec4(texture2D(strip, vec2(vLed.x, 0.5)).rgb * gain, a * a * a * vLed.y);
+        vec3 led = texture2D(strip, vec2(vLed.x, 0.5)).rgb;
+        #ifdef HALO
+          float d = 1.0 - abs(vOff);
+          gl_FragColor = vec4(led * gain * (0.17 * d * d * d + 0.75 * pow(d, 9.0)), vLed.y * vLed.z);
+        #else
+          float a = clamp((vHalf + 1.0 - abs(vOff)) * 0.5, 0.0, 1.0);
+          /* a lit strip is hottest down its middle, where it nears white */
+          led = mix(led, vec3(max(led.r, max(led.g, led.b))), 0.14 * a);
+          gl_FragColor = vec4(led * gain * 2.0, a * a * a * vLed.y);
+        #endif
       }`
-  }));
-  lines.frustumCulled = false; car.add(lines);
+  });
+  /* the lines, and round them their own glow. It costs next to nothing, so unlike the bloom it is there at every level */
+  const lines = new THREE.Mesh(mergeGeometries(zones.map((z) => z.geo)), ribbon(false)), halo = new THREE.Mesh(lines.geometry, ribbon(true));
+  lines.frustumCulled = halo.frustumCulled = false; lines.renderOrder = 1; car.add(halo, lines);
 
   /* light spill onto the cabin: the dash, a door each side, the footwells */
   const spill = [
@@ -423,9 +438,9 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
   const partsOf = [];
   {
     car.updateMatrixWorld(true);
-    const live = new Set([lines, screen, cluster, domeLens]), groups = new Map(), gone = [];
+    const live = new Set([lines, halo, screen, cluster, domeLens]), groups = new Map(), gone = [];
     car.traverse((o) => {
-      if (!o.isMesh || o === lines || o === screen || o === cluster) return;
+      if (!o.isMesh || o === lines || o === halo || o === screen || o === cluster) return;
       partsOf.push({ box: o.userData.box, geo: o.geometry, at: o.matrixWorld.clone() });
       if (live.has(o)) return;
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), rep = o.userData.rep;
