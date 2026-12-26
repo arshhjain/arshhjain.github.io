@@ -83,7 +83,7 @@ const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="curren
     if (force === true && heroX >= 0.5) return;
     scrollToY((force === undefined ? heroX < 0.5 : force) ? heroSpan() : 0, { inOut: true });
   }
-  /* arrival: while the landing sheet is untouched (top of the page, stack not taken apart), CV and Email sit in the
+  /* arrival: while the landing sheet is untouched (top of the page, stack not taken apart), Resume and Email sit in the
      hero under the intro; the first scroll or explode hands them to the top bar. Desktop layout only (CSS). */
   /* email links: a mailto click does nothing on machines with no mail app set up (common on Windows and in Chrome),
      so every click also copies the address and shows a note with a Gmail fallback. The mailto still fires for

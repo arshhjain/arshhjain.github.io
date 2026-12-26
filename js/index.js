@@ -200,11 +200,22 @@
     const line = parseFloat(hs.lineHeight) || parseFloat(hs.fontSize);
     const x1 = b.left - rowBox.left - n.offsetLeft, y1 = b.top + line / 2 - (rowBox.top + n.offsetTop + n.offsetHeight / 2);
     const home = `translate3d(${was.e}px, ${was.f}px, 0) scale(${was.a})`, there = `translate3d(${x1}px, ${y1}px, 0) scale(${k})`;
-    const keys = [{ transform: home, letterSpacing: ns.letterSpacing }, { transform: there, letterSpacing: ns.letterSpacing }];
+    const keys = [{ transform: home, letterSpacing: ns.letterSpacing, fontWeight: ns.fontWeight }, { transform: there, letterSpacing: ns.letterSpacing, fontWeight: hs.fontWeight }];
     if (back) keys.reverse();
     const an = n.animate(keys, { duration: ms, easing: "cubic-bezier(.6, 0, .18, 1.06)", fill: "both" });
     return an.finished.then(() => an).catch(() => {});
   }
+  /* The page's title fades in with the rest of its heading, later than the name lands on it. Resolves once that title is
+     fully drawn, so the name can wait in its place until there is something to hand over to. */
+  const titleDrawn = (i) => new Promise((done) => {
+    const h = titleOf(i), w = frames[i].el.contentWindow, t0 = performance.now();
+    const look = () => {
+      let o = 1;
+      for (let e = h; e; e = e.parentElement) o *= parseFloat(w.getComputedStyle(e).opacity);
+      if (!h || o > 0.99 || performance.now() - t0 > 6000) done(); else requestAnimationFrame(look);
+    };
+    look();
+  });
   /* an open project shows its own top bar in place of the home page's */
   const covers = (f, on) => f.el.contentDocument.documentElement.classList.toggle("covers", on);
   /* everything around the open project is covered, so the keyboard must not be able to reach it either */
@@ -241,6 +252,7 @@
     document.title = f.el.contentDocument.title;
     const pv = f.el.contentWindow.__pv, opened = pv.open();
     const an = await flyName(i, Math.min(1100, pv.ms * 0.72));
+    await titleDrawn(i);
     f.el.contentDocument.documentElement.classList.add("titled");
     rows[i].name.style.visibility = "hidden";
     await opened;

@@ -1311,15 +1311,15 @@ html { scrollbar-gutter: stable; }
   font: 600 13px var(--mono); text-decoration: none; transition: top .15s; }
 .skip:focus { top: 12px; }
 
-/* top bar: current sheet, nav with a current marker, CV + email always in reach */
+/* top bar: current sheet, nav with a current marker, resume + email always in reach */
 .topbar { gap: 18px; }
 .mark { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .mark .sheet-now { margin-left: 0; opacity: .7; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar nav a { padding: 4px 0; border-bottom: 1.5px solid transparent; }
 .topbar nav a[aria-current="true"] { opacity: 1; border-bottom-color: currentColor; }
-.cv-btn, .mail-btn { text-decoration: none; padding: 6px 10px; border: 1px solid currentColor; white-space: nowrap; }
-.cv-btn { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
-@media (hover: hover) { .cv-btn:hover, .mail-btn:hover { box-shadow: 3px 3px 0 var(--accent); } }
+.cv-btn, .mail-btn, .back-btn { text-decoration: none; padding: 6px 10px; border: 1px solid currentColor; white-space: nowrap; }
+.cv-btn { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+@media (hover: hover) { .mail-btn:hover { box-shadow: 3px 3px 0 var(--accent); } .cv-btn:hover { box-shadow: 3px 3px 0 var(--ink); } }   /* --ink is black on paper and turns light on the dark sheets */
 .sheet-prog { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent);
   transform-origin: left; transform: scaleX(0); pointer-events: none; }
 .menu-btn { display: none; font: inherit; color: inherit; background: none; border: 1px solid currentColor; padding: 6px 10px; cursor: pointer; }
@@ -1508,12 +1508,12 @@ html.cc-on, html.cc-on * { cursor: none !important; }
 .cc-box i:nth-child(4) { right: 0; bottom: 0; border-width: 0 1.5px 1.5px 0; }
 
 
-/* ---------- arrival: CV + Email live in the hero until the visitor scrolls or explodes the stack ---------- */
+/* ---------- arrival: Resume + Email live in the hero until the visitor scrolls or explodes the stack ---------- */
 .sound[hidden] { display: none; }
 .hero-cta { display: flex; gap: 12px; margin-top: 28px; font: 500 13px var(--mono); letter-spacing: .06em; }
 .hero-cta a { padding: 13px 20px 12px; border-width: 1.5px; }
-.hero-cta .cv-btn { box-shadow: 4px 4px 0 var(--accent); }
-@media (hover: hover) { .hero-cta .cv-btn:hover { box-shadow: 6px 6px 0 var(--accent); } }
+.hero-cta .cv-btn { box-shadow: 4px 4px 0 var(--ink); }
+@media (hover: hover) { .hero-cta .cv-btn:hover { box-shadow: 6px 6px 0 var(--ink); } }
 .hero-cta .mail-btn { background: var(--paper); }
 html:not(.arrival) .hero-cta { pointer-events: none; }
 @media (min-width: 861px) {
@@ -1568,8 +1568,8 @@ html:not(.arrival) .hero-cta { pointer-events: none; }
 html { -webkit-tap-highlight-color: transparent; }
 .mark, .link { position: relative; }
 .mark::after, .link::after { content: ""; position: absolute; inset: -12px -6px; }   /* a finger-sized target around small text links */
-button:not(:disabled):not(.td-card):not(.f1w-knob):not(.cx-grip):not(.td-tile):active, .cv-btn:active, .mail-btn:active, .link:active { scale: .96; }   /* scale, not transform, so it adds to whatever the control already does. Controls placed by a transform are left out: scale would shift them too */
+button:not(:disabled):not(.td-card):not(.f1w-knob):not(.cx-grip):not(.td-tile):active, .cv-btn:active, .mail-btn:active, .back-btn:active, .link:active { scale: .96; }   /* scale, not transform, so it adds to whatever the control already does. Controls placed by a transform are left out: scale would shift them too */
 .cv-btn, .mail-btn, .menu-btn, .chip { transition: scale .18s cubic-bezier(.3, 1.6, .5, 1), box-shadow .16s, background .16s, color .16s; }
 .geek-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--accent); }
 .o-card:active, .contact-grid a:active, .sheet-foot > a:active { opacity: .7; }
-@media (prefers-reduced-motion: reduce) { button:not(:disabled):active, .cv-btn:active, .mail-btn:active, .link:active { scale: 1; } .geek-btn:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { button:not(:disabled):active, .cv-btn:active, .mail-btn:active, .back-btn:active, .link:active { scale: 1; } .geek-btn:active { transform: none; } }

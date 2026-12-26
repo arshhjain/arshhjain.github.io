@@ -102,11 +102,13 @@ const DX = 680;   /* the devkit sits this far along the bench */
    many mm it goes. The shell always opens first, and what was inside only moves once it is clear of the walls. */
 const SPEC = {
   speaker: {
-    file: "assets/models/speaker.bin", x: 0,
-    mine: ["Grilles", "Face plate", "Volume knob", "Power button", "Enclosure"],
+    file: "assets/models/speaker.bin?v=2", x: 0,
+    mine: ["Grilles", "Face plate", "Volume knob", "Power button", "Enclosure left", "Enclosure right"],
     apart: {
-      "Grilles": [[0, 0.34, 0, 0, 178]], "Power button": [[0.02, 0.4, 0, 34, 168]], "Volume knob": [[0.02, 0.4, 0, 34, 168]], "Face plate": [[0.06, 0.44, 0, 0, 122]], "Enclosure": [[0.06, 0.46, 0, 0, -128]],
-      "Woofer": [[0.42, 0.76, 0, 0, 62]], "Tweeter": [[0.46, 0.8, 0, 0, 62]], "Control board": [[0.5, 0.84, 0, 0, 60], [0.6, 0.96, 0, 52, 0]], "Amp board": [[0.56, 0.92, 0, 0, -42]], "Battery": [[0.62, 1, 0, 0, 6]]
+      "Grilles": [[0, 0.24, 0, 0, 178]], "Power button": [[0.02, 0.28, 0, 34, 168]], "Volume knob": [[0.02, 0.28, 0, 34, 168]], "Face plate": [[0.05, 0.32, 0, 0, 122]],
+      /* the shell splits down the middle and spreads until its halves are clear of everything inside */
+      "Enclosure left": [[0.26, 0.56, -80, 0, 0]], "Enclosure right": [[0.26, 0.56, 80, 0, 0]],
+      "Woofer": [[0.55, 0.8, 0, 0, 62]], "Tweeter": [[0.57, 0.82, 0, 0, 62]], "Battery": [[0.6, 0.82, 0, 0, 46], [0.8, 1, 54, 0, 0]], "Control board": [[0.6, 0.94, 41, 0, 6]], "Amp board": [[0.6, 0.82, 0, 0, -52], [0.8, 1, -56, 0, 0]]
     }
   },
   devkit: {
@@ -185,7 +187,7 @@ async function prepare(id, buf) {
     if (!part.wires) {
       const inside = q.block || q.solid, a = new THREE.Mesh(inside, counter(THREE.BackSide, THREE.IncrementWrapStencilOp, use)), b = new THREE.Mesh(inside, counter(THREE.FrontSide, THREE.DecrementWrapStencilOp, use));
       a.renderOrder = b.renderOrder = 10 + n * 2; a.visible = b.visible = false; wrap.add(a, b);
-      const tex = HATCH[+mine].clone(); tex.repeat.set(CAP / TILE, CAP / TILE); tex.rotation = LEAN[n % LEAN.length]; tex.needsUpdate = true;
+      const tex = HATCH[+mine].clone(); tex.repeat.set(CAP / TILE, CAP / TILE); tex.rotation = LEAN[(q.id === "Enclosure right" ? n - 1 : n) % LEAN.length]; tex.needsUpdate = true;
       const face = new THREE.Mesh(capGeo, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide, stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.ZeroStencilOp, stencilZFail: THREE.ZeroStencilOp, stencilZPass: THREE.ZeroStencilOp }));
       face.renderOrder = 11 + n * 2; face.visible = false; caps.add(face); part.count = [a, b]; part.face = face;
     }
@@ -242,9 +244,10 @@ async function fetchModel(id) {
    screen is worked out from q alone, so any point can be stopped at and the same q always gives the same picture.
    Here is the camera at each chapter. hw/hh: how many mm to keep in view either side of (x, y, z). pad: extra room on a
    narrow screen. sway: how much the camera drifts while it rests there. */
+const MID = -0.6;   /* the blade stops a hair past the middle, so it never lies in the seam between the shell's halves */
 const OUT = 130, S = [
   { x: 0, y: 122, z: 0, yaw: 0, pitch: 0, fov: 7, hw: 84, hh: 152, pad: 1.12, sway: 0 },
-  { x: 9, y: 126, z: 33, yaw: -0.86, pitch: 0.22, fov: 20, hw: 214, hh: 158, pad: 1.32, sway: 1 },
+  { x: -4, y: 126, z: 45, yaw: 0.82, pitch: 0.22, fov: 20, hw: 214, hh: 158, pad: 1.32, sway: 1 },
   { x: -8, y: 118, z: 0, yaw: 1.08, pitch: 0.15, fov: 22, hw: 92, hh: 134, pad: 1.12, sway: 1 },
   { x: DX + 16, y: 0, z: -26, yaw: 0, pitch: 1.12, fov: 20, hw: 214, hh: 150, pad: 1.12, sway: 0 },
   { x: DX, y: 40, z: 0, yaw: 0.3, pitch: 0.3, fov: 24, hw: 126, hh: 92, pad: 1.12, sway: 1 },
@@ -267,7 +270,7 @@ function shot(q) {
   blend(now, S[i], S[i + 1], leg ? smooth(...leg.win, f) : f, leg && leg.via);
   now.fill = i ? 1 : smooth(0, 0.45, f);
   now.ex = i === 0 ? win(0.12, 0.95, f) : i === 1 ? 1 - win(0.05, 0.5, f) : 0;
-  now.cs = i === 1 && f > 0.5 ? mix(50, 0, win(0.5, 0.92, f)) : i === 2 && f < 0.34 ? mix(0, 50, win(0.06, 0.34, f)) : OUT;
+  now.cs = i === 1 && f > 0.5 ? mix(50, MID, win(0.5, 0.92, f)) : i === 2 && f < 0.34 ? mix(MID, 50, win(0.06, 0.34, f)) : OUT;
   now.place = i < 2 || i > 3 ? 1 : i === 2 ? 0 : win(0.04, 0.7, f);
   now.tray = i === 2 ? smooth(0.12, 0.4, f) : i === 3 ? 1 - smooth(0.04, 0.3, f) : 0;
   now.cd = i === 3 && f > 0.7 ? mix(92, 20, win(0.7, 0.93, f)) : i === 4 ? mix(20, 25, f) : i === 5 && f < 0.5 ? mix(25, 92, win(0.05, 0.5, f)) : OUT;
@@ -485,7 +488,7 @@ const v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 const spk = (id, side, ...d) => ({ text: id === "Grilles" ? "Grille" : id, mine: SPEC.speaker.mine.includes(id), side, at: at("speaker", id, ...d) });
 const TAGS = [
   [],
-  [{ ...spk("Grilles", -1, 0, 30, 0), row: 1 }, spk("Volume knob", -1), spk("Power button", -1), { ...spk("Face plate", -1, 0, -32, 0), row: -1 }, { ...spk("Woofer", 1, 10, -14, 0), row: 1 }, spk("Tweeter", 1), spk("Control board", 1, 20, 0, 0), spk("Battery", 1, 24, 0, 0), { ...spk("Amp board", 1, 20, 14, 0), row: -1 }, { ...spk("Enclosure", 1, -45, 24, 0), row: 1 }],
+  [{ ...spk("Grilles", -1, 0, 30, 0), row: 1 }, spk("Volume knob", -1), spk("Power button", -1), { ...spk("Face plate", -1, 0, -32, 0), row: -1 }, { ...spk("Woofer", 1, 10, -14, 0), row: 1 }, spk("Tweeter", 1), spk("Control board", 1, 20, 0, 0), spk("Battery", 1, 24, 0, 0), { ...spk("Amp board", 1, 20, 14, 0), row: -1 }, { ...spk("Enclosure right", 1, 10, 24, 0), text: "Enclosure", row: 1 }],
   [{ text: "5 mm wall", mine: 1, side: 1, at: fixed(0, 112, -25) }, { text: "Amp board", side: 1, at: fixed(0, 152, -18) }, { text: "Battery", side: 1, at: fixed(0, 97, -12) }, { text: "Magnet", side: 1, at: fixed(0, 58, -10) }, { text: "Control board", side: -1, at: fixed(0, 183, 7) }, { text: "Tweeter", side: -1, at: fixed(0, 135, 19) }, { text: "Woofer cone", minor: 1, side: -1, at: fixed(0, 64, 15) }, { text: "Face plate", mine: 1, side: -1, at: fixed(0, 90, 26) }],
   [],
   [{ text: "Jetson", row: -1, side: 1, at: fixed(DX + 30, 41, 20) }, { text: "Phone", row: 1, side: 1, at: fixed(DX + 62, 20, 20) }, { text: "Battery", row: -1, side: 1, at: fixed(DX + 60, 48, -34) }, { text: "Depth camera", row: 1, side: -1, at: fixed(DX - 74, 14, 20) }, { text: "Second floor", row: -1, mine: 1, side: -1, at: fixed(DX - 68, 30, 20) }, { text: "Threaded insert", side: -1, at: fixed(DX - 4, 8, 4) }],
@@ -624,7 +627,7 @@ function pose(m, fill, ex, hot, hotU, snap) {
   spread(m, ex, snap);
   m.parts.forEach((p) => {
     p.wrap.position.copy(p.base).add(p.off); p.wrap.rotation.set(0, 0, 0); p.wrap.scale.setScalar(1); p.wrap.visible = p.mine || m.id !== "speaker" || fill > 0.02;
-    if (p.wires) { const g = 1 - win(0.06, 0.4, ex); p.wrap.visible = g > 0 && fill > 0.02; p.use.uRun.value = g; }
+    if (p.wires) { const g = 1 - win(0.1, 0.3, ex); p.wrap.visible = g > 0 && fill > 0.02; p.use.uRun.value = g; }
     const glow = p.id === hot ? hotU : 0;
     if (p.fill === fill && p.glow === glow) return;
     p.fill = fill; p.glow = glow; p.use.uFill.value = fill;
@@ -696,13 +699,13 @@ function frame(t) {
   let sCut = now.cs, sAxis = "side", dCut = now.cd, dAxis = "front", sAct = now.cs < OUT - 1, dAct = now.cd < OUT - 1;
   if (q > N - 2 && !k) {
     const m = models[play.model], act = play.c > 0.004, wide = smooth(0, 0.44, play.e); if (m) spread(m, play.e); const pos = m ? bladeAt(m, play.axis, play.c) : 0;
-    if (play.model === "speaker") { sEx = play.e; sAct = act; sAxis = play.axis; sCut = pos; cam.hw *= 1 + wide * 1.15; cam.hh *= 1 + wide * 0.25; cam.z += 30 * wide; }
+    if (play.model === "speaker") { sEx = play.e; sAct = act; sAxis = play.axis; sCut = pos; cam.hw *= 1 + wide * 1.15; cam.hh *= 1 + wide * 0.25; cam.z += 45 * wide; cam.yaw += 0.18 * wide; }
     else { dEx = play.e; if (act || q > N - 1.2) { dAct = act; dAxis = play.axis; dCut = pos; } cam.hh *= 1 + wide * 1.05; cam.hw *= 1 + wide * 0.3; cam.y += 6 * wide; }
   }
   if (k > 0) {
     stepPreview(dt);
     const g = smooth(0.05, 0.95, k), a = easeIO(swing), P = PV.speaker, Q = PV.devkit, T = pv.t, o = show.ex, on = who === "speaker";
-    const w = { fov: 24, yaw: mix(-0.72, 0.92, on ? show.cut : 0) + (on ? 0 : 1.05) + Math.sin(T * 0.33) * 0.16 - pv.mx * 0.16, pitch: 0.26 + (on ? 0 : 0.12) + Math.sin(T * 0.21) * 0.05 + pv.my * 0.08 };
+    const w = { fov: 24, yaw: (on ? mix(0.66, 1, show.cut) : 0.33) + Math.sin(T * 0.33) * 0.16 - pv.mx * 0.16, pitch: 0.26 + (on ? 0 : 0.12) + Math.sin(T * 0.21) * 0.05 + pv.my * 0.08 };
     for (const q of ["x", "y", "z", "hw", "hh"]) w[q] = mix(P[q], Q[q], a);
     w.hh *= 1 + o * (on ? 0.2 : 1); w.hw *= 1 + o * (on ? 0.5 : 0.15);
     stepPreview.yaw = stepPreview.yaw === undefined ? w.yaw : stepPreview.yaw + (w.yaw - stepPreview.yaw) * (1 - Math.exp(-dt * 3.2)); w.yaw = stepPreview.yaw;
@@ -710,7 +713,7 @@ function frame(t) {
     for (const key in w) cam[key] = mix(cam[key], w[key], g);
     fill = mix(fill, 1, smooth(0, 0.7, k));
     if (on) sEx = mix(sEx, o, g); else dEx = o * g;
-    const c = show.cut * g; if (c > 0.003) { if (on) { sAct = true; sCut = mix(50, 0, c); } else { dAct = true; dCut = mix(90, 20, c); } }
+    const c = show.cut * g; if (c > 0.003) { if (on) { sAct = true; sCut = mix(50, MID, c); } else { dAct = true; dCut = mix(90, 20, c); } }
     hot = call && call.who === who ? call.id : null;
   } else if (call && call.el.style.opacity !== "0") call.el.style.opacity = call.lead.style.opacity = 0;
 
