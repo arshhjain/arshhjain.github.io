@@ -1,5 +1,8 @@
 /* ---------- the drawing index on the home page ---------- */
-#projects { --h: 330vh; }
+/* the section stays pinned for --tail after its last stop while the next one scrolls up over it, and js/index.js fades it
+   out over that distance, so neither the scene nor the veil ever shows a cut bottom edge */
+#projects { --h: 330vh; --tail: 64vh; height: calc(var(--h) + var(--tail)); margin-bottom: calc(var(--tail) * -1); }
+#projects + .block { position: relative; z-index: 1; }
 #projects > .sticky { height: 100dvh; }
 .ix-scene { position: absolute; inset: 0; cursor: pointer; overflow: hidden; }
 /* 100vw, not 100%: the frame keeps its own scrollbar gutter, so its layout is the same before and after it opens */

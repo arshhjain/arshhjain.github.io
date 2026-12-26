@@ -568,7 +568,7 @@ function drawTags(dt, box, W, H) {
    The speaker comes apart, its parts are called out one by one, it snaps shut and the blade runs through it. Then the camera
    moves along the bench and the devkit does the same. Opening the page brings the camera back to the speaker. */
 const CYCLE = 13, OPEN = 0.9, SHUT = 7.4, CUT = 8.9;
-const PV = { speaker: { x: 0, y: 124, z: 0, hw: 128, hh: 138 }, devkit: { x: DX, y: 42, z: 0, hw: 150, hh: 118 } };
+const PV = { speaker: { x: 0, y: 124, z: 0, hw: 128, hh: 138 }, devkit: { x: DX, y: 42, z: 0, hw: 150, hh: 126 } };
 const CALL = { speaker: ["Grilles", "Face plate", "Woofer", "Tweeter", "Battery", "Amp board"], devkit: ["Top cover", "Jetson dev kit", "LiPo pack", "Mount plate", "iPhone 17 Pro Max", "Intel D415 depth camera"] };
 let cyc = 0, who = "speaker", swing = 0, call = null;
 const show = { ex: 0, cut: OUT };
@@ -710,7 +710,9 @@ function frame(t) {
     const g = smooth(0.05, 0.95, k), a = easeIO(swing), P = PV.speaker, Q = PV.devkit, T = pv.t, o = show.ex, on = who === "speaker";
     const w = { fov: 24, yaw: (on ? mix(0.66, 1, show.cut) : 0.33) + Math.sin(T * 0.33) * 0.16 - pv.mx * 0.16, pitch: 0.26 + (on ? 0 : 0.12) + Math.sin(T * 0.21) * 0.05 + pv.my * 0.08 };
     for (const q of ["x", "y", "z", "hw", "hh"]) w[q] = mix(P[q], Q[q], a);
-    w.hh *= 1 + o * (on ? 0.2 : 1); w.hw *= 1 + o * (on ? 0.5 : 0.15);
+    const wide = smooth(0, 0.45, o);   /* the shot widens and follows the parts, so they stay inside the window */
+    w.hh *= 1 + wide * (on ? 0.7 : 1.6); w.hw *= 1 + wide * (on ? 0.8 : 0.5);
+    if (on) { w.x -= 10 * wide; w.y -= 20 * wide; w.z += 60 * wide; }
     stepPreview.yaw = stepPreview.yaw === undefined ? w.yaw : stepPreview.yaw + (w.yaw - stepPreview.yaw) * (1 - Math.exp(-dt * 3.2)); w.yaw = stepPreview.yaw;
     stepPreview.o = w;
     for (const key in w) cam[key] = mix(cam[key], w[key], g);

@@ -7,7 +7,7 @@
   if (!sec) return;
   const stage = document.getElementById("ixStage"), wrap = document.getElementById("ixScene"), veil = document.getElementById("ixVeil");
   const noEl = document.getElementById("ixNo"), tagsEl = document.getElementById("ixTags");
-  const root = document.documentElement, HOME_TITLE = document.title;
+  const list = stage.querySelector(".ix-frame"), root = document.documentElement, HOME_TITLE = document.title;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const smooth = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
@@ -19,10 +19,10 @@
   const LAST = rows.length - 1, NIGHT = rows.findIndex((r) => r.id === "rave"), HEAD = 0.05, TAIL = 0.93;
 
   let W = 0, H = 0, phone = false, x = 0, slow = 0, mx = 0, my = 0, tx = 0, ty = 0, push = 0, pushTo = 0, hold = 0, dk = 0, dkShown = -1, active = -1;
-  let loadedAt = 0, stageNear = true, edgeX = 0, raf = 0, last = 0, shown = -1, busy = false, moved = 0, lastP = -1;
+  let tail = 0, gone = 1, loadedAt = 0, stageNear = true, edgeX = 0, raf = 0, last = 0, shown = -1, busy = false, moved = 0, lastP = -1;
   const seen = rows.map(() => 0);
 
-  const span = () => Math.max(1, sec.offsetHeight - window.innerHeight);
+  const span = () => Math.max(1, sec.offsetHeight - tail - window.innerHeight);
   const prog = () => clamp(-sec.getBoundingClientRect().top / span(), 0, 1);
   const stopY = (i) => sec.getBoundingClientRect().top + window.scrollY + span() * (HEAD + (i / LAST) * (TAIL - HEAD));
   const raw = () => clamp((prog() - HEAD) / (TAIL - HEAD), 0, 1) * LAST;
@@ -32,6 +32,7 @@
   const set = (el, k, v) => { let m = wrote.get(el); if (!m) wrote.set(el, m = {}); if (m[k] !== v) { m[k] = v; el.style[k] = v; } };
 
   function measure() {
+    tail = -parseFloat(getComputedStyle(sec).marginBottom) || 0;
     W = stage.clientWidth; H = stage.clientHeight; phone = W < 820 || window.innerHeight > W * 1.15;
     if (shown < 0) rows.forEach((r) => { r.text = r.more.offsetWidth; r.wide = r.name.offsetWidth; r.tall = r.name.offsetHeight; r.from = r.name.offsetLeft; });
   }
@@ -117,6 +118,16 @@
     loading = false;
   }
 
+  /* past the last stop the next section scrolls up over this one: the words clear first, then the scene behind them */
+  function fadeOut(bottom) {
+    const u = shown >= 0 || busy || !tail ? 0 : clamp(1 - (bottom - window.innerHeight) / tail, 0, 1);
+    set(list, "opacity", (1 - smooth(0, 0.42, u)).toFixed(3));
+    set(list, "visibility", u > 0.42 ? "hidden" : "visible");
+    set(wrap, "opacity", u ? (1 - smooth(0.06, 0.92, u)).toFixed(3) : "");
+    set(wrap, "pointerEvents", u > 0.42 ? "none" : "");
+    gone = 1 - smooth(0.06, 0.92, u);
+  }
+
   function paint(dt) {
     const cur = Math.round(x);
     rows.forEach((_, i) => {
@@ -134,7 +145,7 @@
     /* the drawing fades out before it reaches the words, wherever the active name happens to end */
     if (!phone) { const r = rows[cur], right = r.text + clamp(W * 0.055, 40, 96) + 100 + 0.075 * W; edgeX += (right - edgeX) * (dt ? 1 - Math.exp(-dt * 6) : 1); set(veil, "transform", `scaleX(${(edgeX / (0.45 * window.innerWidth)).toFixed(3)})`); }
     else set(veil, "transform", "none");
-    set(veil, "opacity", (1 - smooth(0, 0.7, push)).toFixed(3));
+    set(veil, "opacity", ((1 - smooth(0, 0.7, push)) * gone).toFixed(3));
   }
 
   function mark(i) {
@@ -168,7 +179,7 @@
     const inView = r.top < window.innerHeight * 0.45 && r.bottom > window.innerHeight * 0.55;
     dk += ((cur === NIGHT && inView ? 1 : 0) - dk) * k(6.5);
     setNight(dk < 0.004 ? 0 : dk > 0.996 ? 1 : dk);
-    layout(); paint(dt);
+    layout(); fadeOut(r.bottom); paint(dt);
     raf = requestAnimationFrame(step);
   }
   /* while a project is open, the other scenes stop drawing */
@@ -239,7 +250,7 @@
      be clicked while it is still partly scrolled off, which would leave a strip of the home page beside the project. */
   const lineUp = async (i) => {
     const r = sec.getBoundingClientRect();
-    if (r.top < 1 && r.bottom > window.innerHeight - 1) return;
+    if (r.top < 1 && r.bottom - tail > window.innerHeight - 1) return;
     if (window.__scrollToY) { window.__scrollToY(stopY(i), { dur: 420 }); await pause(440); }
   };
   async function enter(i, opts = {}) {
