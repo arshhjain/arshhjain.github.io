@@ -235,15 +235,24 @@
   const listen = (f) => { if (f.noted) return; f.noted = true; f.el.contentWindow.addEventListener("scroll", noteSoon, { passive: true }); };
   window.addEventListener("pagehide", keep);
 
+  /* An open project fills the projects section, so that section has to fill the window first. The first and last names can
+     be clicked while it is still partly scrolled off, which would leave a strip of the home page beside the project. */
+  const lineUp = async (i) => {
+    const r = sec.getBoundingClientRect();
+    if (r.top < 1 && r.bottom > window.innerHeight - 1) return;
+    if (window.__scrollToY) { window.__scrollToY(stopY(i), { dur: 420 }); await pause(440); }
+  };
   async function enter(i, opts = {}) {
     if (busy || shown === i) return;
     if (shown >= 0) { across(i, opts); return; }
     if (reduce) { location.href = PATH(i); return; }
     busy = true; gfx.hold = true; hold = i; pushTo = 1; stage.classList.add("leaving"); wake();
     const f = mount(i);
-    const ok = await Promise.race([f.wait.then(() => true), new Promise((r) => setTimeout(() => r(false), 6000))]);
+    const [ok] = await Promise.all([Promise.race([f.wait.then(() => true), new Promise((r) => setTimeout(() => r(false), 6000))]), lineUp(i)]);
     if (!ok) { location.href = PATH(i); return; }
     shown = i;
+    if (window.__stopScroll) window.__stopScroll();
+    window.scrollTo({ top: stopY(i), behavior: "instant" });   /* from here on stay() holds it */
     seen[i] = 1; f.el.style.opacity = "1"; f.el.style.transform = "none";
     sec.classList.add("open"); f.el.classList.add("live"); covers(f, true);
     listen(f);
